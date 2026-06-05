@@ -1,0 +1,917 @@
+import { LightningElement, api, wire, track } from 'lwc';
+import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+
+import { CloseActionScreenEvent } from 'lightning/actions';
+import getAccountsByUserId
+    from '@salesforce/apex/accountTemplateController.getAccountsByUserId';
+
+    import getMemberTargets
+    from '@salesforce/apex/accountTemplateController.getMemberTargets';
+
+import upsertAccountTargets
+    from '@salesforce/apex/accountTemplateController.upsertAccountTargets';
+
+import USER_FIELD
+    from '@salesforce/schema/Team_Member__c.User__c';
+
+import NAME_FIELD
+    from '@salesforce/schema/Team_Member__c.Name';
+
+import SHEETJS
+    from '@salesforce/resourceUrl/sheetjs';
+
+import { loadScript }
+    from 'lightning/platformResourceLoader';
+
+const INTERFACES = [
+    USER_FIELD,
+    NAME_FIELD
+];
+
+export default class SetAccountTarget extends LightningElement {
+
+    /* =========================================================
+       RECORD CONTEXT
+    ========================================================= */
+
+    @api recordId;
+
+    /* =========================================================
+       UI STATE
+    ========================================================= */
+
+    isLibLoaded = false;
+
+    @track isLoading = false;
+
+    @track errorMessage = '';
+
+    @track parsedAccounts = [];
+
+    @track showTable = false;
+    @track showLanding = true;
+    @track uploadedFileName = '';
+    @track showSuccessScreen = false;
+
+    @track memberTargets = [];
+
+@track availablePeriods = [];
+
+@track selectedPeriodType = '';
+
+@track selectedMemberTargetId = '';
+
+@track selectedPeriodLabel = '';
+
+@track selectedRevenueCap = 0;
+
+@track selectedVolumeCap = 0;
+
+@track showTargetSelection = false;
+
+    /* =========================================================
+       TEAM MEMBER RECORD
+    ========================================================= */
+
+    @wire(getRecord, {
+        recordId: '$recordId',
+        fields: INTERFACES
+    })
+    teamMember;
+
+    get userId() {
+
+        return getFieldValue(
+            this.teamMember.data,
+            USER_FIELD
+        );
+    }
+
+    get teamMemberName() {
+
+        return getFieldValue(
+            this.teamMember.data,
+            NAME_FIELD
+        ) || 'Assigned Member';
+    }
+
+ get periodTypeOptions() {
+
+    const options = [];
+
+    const hasMonthly =
+        this.memberTargets.some(
+            t => t.Period__c === 'Monthly'
+        );
+
+    const hasQuarterly =
+        this.memberTargets.some(
+            t => t.Period__c === 'Quarterly'
+        );
+
+    if (hasMonthly) {
+
+        options.push({
+            label: 'Monthly',
+            value: 'Monthly'
+        });
+    }
+
+    if (hasQuarterly) {
+
+        options.push({
+            label: 'Quarterly',
+            value: 'Quarterly'
+        });
+    }
+
+    return options;
+}
+handlePeriodTypeChange(event) {
+
+    this.selectedPeriodType =
+        event.detail.value;
+
+    this.selectedMemberTargetId = '';
+
+    this.selectedPeriodLabel = '';
+
+    this.selectedRevenueCap = 0;
+
+    this.selectedVolumeCap = 0;
+
+   this.availablePeriods =
+    this.memberTargets
+
+    .filter(target =>
+        target.Period__c ===
+        this.selectedPeriodType
+    )
+
+    .map(target => ({
+        label: target.Period_Label__c,
+        value: target.Id
+    }));
+}
+
+handlePeriodChange(event) {
+
+    this.selectedMemberTargetId =
+        event.detail.value;
+
+    const selectedTarget =
+        this.memberTargets.find(
+
+            target =>
+                target.Id ===
+                this.selectedMemberTargetId
+
+        );
+
+    if (selectedTarget) {
+
+        this.selectedPeriodLabel =
+            selectedTarget.Period_Label__c;
+
+        this.selectedRevenueCap =
+            selectedTarget.Revenue_Target__c;
+
+        this.selectedVolumeCap =
+            selectedTarget.Volumne_Target__c;
+    }
+}
+
+handleContinueToTable() {
+
+    this.showTargetSelection = false;
+
+    this.showTable = true;
+}
+
+    /* =========================================================
+       LOAD SHEETJS
+    ========================================================= */
+
+    connectedCallback() {
+
+        loadScript(this, SHEETJS)
+
+            .then(() => {
+
+                this.isLibLoaded = true;
+
+                this.errorMessage = '';
+            })
+
+            .catch(error => {
+
+                this.errorMessage =
+                    'Failed loading SheetJS library : ' +
+                    error.message;
+            });
+    }
+
+    /* =========================================================
+       DOWNLOAD TEMPLATE
+    ========================================================= */
+
+
+    handleDownload() {
+
+        if (!this.isLibLoaded) {
+
+            this.errorMessage =
+                'Excel library still loading.';
+
+            return;
+        }
+
+        const currentUserId = this.userId;
+
+        if (!currentUserId) {
+
+            this.errorMessage =
+                'No Salesforce User mapped with Team Member.';
+
+            return;
+        }
+
+        this.isLoading = true;
+
+        this.errorMessage = '';
+
+        getAccountsByUserId({
+
+            userId: currentUserId
+
+        })
+
+            .then(result => {
+
+                if (result && result.length > 0) {
+
+                    this.generateExcelFile(result);
+
+                    this.errorMessage = '';
+
+                } else {
+
+                    this.errorMessage =
+                        'No Accounts found for this User.';
+                }
+            })
+
+            .catch(error => {
+
+                this.errorMessage =
+                    error.body
+                        ? error.body.message
+                        : error.message;
+            })
+
+            .finally(() => {
+
+                this.isLoading = false;
+            });
+    }
+
+    /* =========================================================
+       GENERATE EXCEL FILE
+    ========================================================= */
+
+    generateExcelFile(accountsData) {
+
+        const headers = [
+
+            
+            'Account Id',
+            'Account Name',
+            'Revenue Target(in lakhs)',
+            'Volume Target(in tons)'
+        ];
+
+        const rowData = accountsData.map(account => ({
+
+            'Account Name': account.Name,
+
+            'Account Id': account.Id,
+
+            'Revenue Target(in lakhs)': '',
+
+            'Volume Target(in tons)': ''
+        }));
+
+        /* eslint-disable no-undef */
+
+        const worksheet =
+            XLSX.utils.json_to_sheet(
+
+                rowData,
+                { header: headers }
+            );
+
+        worksheet['!cols'] = [
+
+            { wch: 38 },
+
+            { wch: 22 },
+
+            { wch: 18 },
+
+            { wch: 18 }
+        ];
+
+        const workbook =
+            XLSX.utils.book_new();
+
+        XLSX.utils.book_append_sheet(
+
+            workbook,
+            worksheet,
+            'Account Targets'
+        );
+
+        XLSX.writeFile(
+
+            workbook,
+            'Account_Target_Template.xlsx'
+        );
+
+        /* eslint-enable no-undef */
+    }
+
+    /* =========================================================
+       FILE UPLOAD
+    ========================================================= */
+
+    handleFileUpload(event) {
+
+    const file = event.target.files[0];
+
+    if (!file) {
+        return;
+    }
+
+    this.uploadedFileName = file.name;
+
+    /* =====================================================
+       FILE VALIDATION
+    ===================================================== */
+
+    const allowedExtensions = [
+        'xlsx',
+        'xls',
+        'csv'
+    ];
+
+    const extension = file.name
+        .split('.')
+        .pop()
+        .toLowerCase();
+
+    if (!allowedExtensions.includes(extension)) {
+
+        this.errorMessage =
+            'Only Excel or CSV files are allowed.';
+
+        return;
+    }
+
+    this.isLoading = true;
+
+    this.errorMessage = '';
+
+    const reader = new FileReader();
+
+    reader.onload = (e) => {
+
+        try {
+
+            const data =
+                new Uint8Array(e.target.result);
+
+            /* eslint-disable no-undef */
+
+            const workbook =
+                XLSX.read(data, {
+                    type: 'array'
+                });
+
+            const firstSheetName =
+                workbook.SheetNames[0];
+
+            const worksheet =
+                workbook.Sheets[firstSheetName];
+
+            const jsonData =
+                XLSX.utils.sheet_to_json(
+                    worksheet,
+                    {
+                        defval: ''
+                    }
+                );
+
+            /* eslint-enable no-undef */
+
+            if (jsonData.length === 0) {
+
+                this.errorMessage =
+                    'Uploaded file is empty or invalid.';
+
+                this.isLoading = false;
+
+                return;
+            }
+
+            /* =================================================
+               MAP EXCEL ROWS
+            ================================================= */
+
+            this.parsedAccounts = jsonData.map(
+
+                (row, index) => {
+
+                    const accountId =
+
+                        row['Account Id']
+                            ? String(
+                                row['Account Id']
+                              ).trim()
+                            : '';
+
+                    return {
+
+                        rowKey: 'row-' + index,
+
+                        Id: accountId,
+
+                        Name:
+                            row['Account Name'] ||
+                            row['Account'] ||
+                            '',
+
+                        Revenue_Target__c:
+
+                            row['Revenue Target(in lakhs)'] !== ''
+
+                                ? Number(
+                                    row['Revenue Target(in lakhs)']
+                                  )
+
+                                : null,
+
+                        Volume_Target__c:
+
+                            row['Volume Target(in tons)'] !== ''
+
+                                ? Number(
+                                    row['Volume Target(in tons)']
+                                  )
+
+                                : null
+                    };
+                }
+
+            ).filter(acc => acc.Id);
+
+            if (this.parsedAccounts.length > 0) {
+
+                this.showLanding = false;
+
+                this.showTable = false;
+
+                this.showTargetSelection = true;
+
+                getMemberTargets({
+
+                    teamMemberId: this.recordId
+
+                })
+
+                .then(result => {
+
+                    this.memberTargets = result || [];
+
+                    console.log(
+                        'Member Targets => ',
+                        JSON.stringify(this.memberTargets)
+                    );
+
+                })
+
+                .catch(error => {
+
+                    this.errorMessage =
+                        error.body
+                            ? error.body.message
+                            : error.message;
+                });
+
+                this.dispatchEvent(
+
+                    new ShowToastEvent({
+
+                        title: 'Success',
+
+                        message:
+                            'Excel parsed successfully.',
+
+                        variant: 'success'
+                    })
+                );
+
+            } else {
+
+                this.errorMessage =
+                    'No valid Account Id values found in uploaded file.';
+            }
+
+        } catch (err) {
+
+            this.errorMessage =
+                'Excel Parsing Error : ' +
+                err.message;
+        }
+
+        finally {
+
+            this.isLoading = false;
+        }
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+  handleBack() {
+
+    this.showTable = false;
+
+    this.showTargetSelection = true;
+
+}
+handleBackToLanding() {
+
+    this.showLanding = true;
+    this.showTable = false;
+    this.showTargetSelection = false;
+
+    this.selectedPeriodType = '';
+
+    this.selectedMemberTargetId = '';
+
+    this.selectedPeriodLabel = '';
+
+    this.selectedRevenueCap = 0;
+
+    this.selectedVolumeCap = 0;
+
+    this.availablePeriods = [];
+
+    this.memberTargets = [];
+
+    this.uploadedFileName = '';
+
+    this.parsedAccounts = [];
+
+}
+
+    /* =========================================================
+       INLINE CELL EDIT
+    ========================================================= */
+
+    handleCellChange(event) {
+
+        const rowKey =
+            event.target.dataset.id;
+
+        const field =
+            event.target.dataset.field;
+
+        const value =
+            event.target.value;
+
+        this.parsedAccounts = this.parsedAccounts.map(row => {
+
+            if (row.rowKey === rowKey) {
+
+                return {
+
+                    ...row,
+
+                    [field]:
+
+                        value !== ''
+
+                            ? Number(value)
+
+                            : null
+                };
+            }
+
+            return row;
+        });
+    }
+
+    openFilePicker() {
+
+    this.template
+        .querySelector('.hiddenFileInput')
+        .click();
+}
+
+    /* =========================================================
+       DISTRIBUTE TARGETS
+    ========================================================= */
+
+    /*handleDistribute() {
+
+        this.isLoading = true;
+
+        this.errorMessage = '';
+
+        const payload = this.parsedAccounts.map(row => ({
+
+            Id: row.Id,
+
+            Revenue_Target__c:
+                row.Revenue_Target__c,
+
+            Volume_Target__c:
+                row.Volume_Target__c
+        }));
+
+        updateAccountTargets({
+
+            accountsToUpdate: payload
+
+        })
+
+            .then(() => {
+
+                this.dispatchEvent(
+
+                    new ShowToastEvent({
+
+                        title: 'Success',
+
+                        message:
+                            'Account Targets distributed successfully!',
+
+                        variant: 'success'
+                    })
+                );
+
+                
+
+                this.parsedAccounts = [];
+
+                this.showTable = false;
+                this.showLanding = false;
+
+this.showSuccessScreen = true;
+            })
+
+            .catch(error => {
+
+                this.errorMessage =
+                    error.body
+                        ? error.body.message
+                        : error.message;
+
+                this.dispatchEvent(
+
+                    new ShowToastEvent({
+
+                        title: 'Distribution Failure',
+
+                        message: this.errorMessage,
+
+                        variant: 'error'
+                    })
+                );
+            })
+
+            .finally(() => {
+
+                this.isLoading = false;
+            });
+    }*/
+
+  handleDistribute() {
+
+    
+
+    let totalRevenue = 0;
+
+    let totalVolume = 0;
+
+    this.parsedAccounts.forEach(row => {
+
+        totalRevenue +=
+            Number(row.Revenue_Target__c || 0);
+
+        totalVolume +=
+            Number(row.Volume_Target__c || 0);
+
+    });
+
+    if (
+        totalRevenue >
+        Number(this.selectedRevenueCap)
+    ) {
+
+        this.dispatchEvent(
+
+            new ShowToastEvent({
+
+                title: 'Validation Error',
+
+                message:
+                    `Total Revenue Target (${totalRevenue}) exceeds assigned Revenue Target (${this.selectedRevenueCap})`,
+
+                variant: 'error'
+            })
+        );
+
+        return;
+    }
+
+    if (
+        totalVolume >
+        Number(this.selectedVolumeCap)
+    ) {
+
+        this.dispatchEvent(
+
+            new ShowToastEvent({
+
+                title: 'Validation Error',
+
+                message:
+                    `Total Volume Target (${totalVolume}) exceeds assigned Volume Target (${this.selectedVolumeCap})`,
+
+                variant: 'error'
+            })
+        );
+
+        return;
+    }
+    if (
+    totalRevenue !==
+    Number(this.selectedRevenueCap)
+) {
+
+    this.dispatchEvent(
+
+        new ShowToastEvent({
+
+            title: 'Validation Error',
+
+            message:
+                `Total Revenue Target must be exactly ${this.selectedRevenueCap}. Current total is ${totalRevenue}.`,
+
+            variant: 'error'
+        })
+    );
+
+    return;
+}
+
+if (
+    totalVolume !==
+    Number(this.selectedVolumeCap)
+) {
+
+    this.dispatchEvent(
+
+        new ShowToastEvent({
+
+            title: 'Validation Error',
+
+            message:
+                `Total Volume Target must be exactly ${this.selectedVolumeCap}. Current total is ${totalVolume}.`,
+
+            variant: 'error'
+        })
+    );
+
+    return;
+}
+
+    this.isLoading = true;
+
+ const payload = this.parsedAccounts
+
+    .filter(row => {
+
+        const revenue =
+            Number(row.Revenue_Target__c || 0);
+
+        const volume =
+            Number(row.Volume_Target__c || 0);
+
+        return revenue > 0 || volume > 0;
+    })
+
+    .map(row => ({
+
+        accountId: row.Id,
+
+        accountName: row.Name,
+
+        revenueTarget:
+            Number(row.Revenue_Target__c || 0),
+
+        volumeTarget:
+            Number(row.Volume_Target__c || 0)
+
+    }));
+console.log('Payload =>', JSON.stringify(payload));
+console.log('Period Label =>', this.selectedPeriodLabel);
+console.log('Period Type =>', this.selectedPeriodType);
+    upsertAccountTargets({
+
+        targets: payload,
+
+        periodLabel:
+            this.selectedPeriodLabel,
+
+        periodType:
+            this.selectedPeriodType,
+
+                memberTargetId: this.selectedMemberTargetId
+
+
+    })
+
+    .then(() => {
+
+        this.dispatchEvent(
+
+            new ShowToastEvent({
+
+                title: 'Success',
+
+                message:
+                    'Account Targets distributed successfully.',
+
+                variant: 'success'
+            })
+        );
+
+        this.showTable = false;
+
+        this.showSuccessScreen = true;
+
+    })
+
+    .catch(error => {
+
+        this.errorMessage =
+            error.body
+                ? error.body.message
+                : error.message;
+
+        this.dispatchEvent(
+
+            new ShowToastEvent({
+
+                title: 'Distribution Failure',
+
+                message: this.errorMessage,
+
+                variant: 'error'
+            })
+        );
+    })
+
+    .finally(() => {
+
+        this.isLoading = false;
+
+    });
+
+}
+get disableContinue() {
+    return !this.selectedMemberTargetId;
+}
+    goToHome() {
+
+    this.showSuccessScreen = false;
+
+    this.showLanding = true;
+
+    this.showTable = false;
+
+    this.uploadedFileName = '';
+}
+
+handleClose() {
+
+    this.dispatchEvent(
+        new CloseActionScreenEvent()
+    );
+
+
+}
+}

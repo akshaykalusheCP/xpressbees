@@ -1,0 +1,79 @@
+<template>
+    <!-- Show component only if user is L3 or L4 -->
+    <template if:true={isVisible}>
+        <div class="outer-container">
+            <lightning-card title="NBD Target Uploader" icon-name="action:add_file">
+                <div class="inner-content slds-p-around_medium">
+
+                    <!-- Download Template Button -->
+                    <div >
+                        <lightning-button
+                            variant="brand"
+                            label="Download Template"
+                            onclick={downloadTemplate}
+                            icon-name="utility:download">
+                        </lightning-button>
+                    </div>
+
+                    <!-- Upload File Button -->
+                    <!-- <div class="pressButton slds-m-top_medium slds-m-bottom_medium">
+                        <lightning-button 
+                            variant="neutral"
+                            label="Upload File" 
+                            onclick={handlePressButton}>
+                        </lightning-button>
+                    </div> -->
+
+                    <!-- File Upload -->
+                    <!-- <div class="showButton slds-m-bottom_medium">
+                        <lightning-file-upload
+                            class="uploadFile"
+                            label="Upload .csv file"
+                            name="fileUploader"
+                            accept={acceptedFormats}
+                            onuploadfinished={handleUploadFinished}
+                            disabled={isDisabled}>
+                        </lightning-file-upload>
+                    </div> -->
+
+                    <div class="slds-m-around_medium">
+                         <lightning-file-upload
+                            class="uploadFile"
+                            label="Upload .csv file"
+                            name="fileUploader"
+                            accept={acceptedFormats}
+                            onuploadfinished={handleUploadFinished}
+                            disabled={isDisabled}>
+                        </lightning-file-upload>
+                    </div>
+
+                    <!-- Upload + Cancel Buttons -->
+                    <div class="getButton slds-m-bottom_medium">
+                        <lightning-button
+                            variant="Success"
+                            label="Start Import"
+                            onclick={importData}>
+                        </lightning-button>
+
+                        <!-- <lightning-button
+                            class="slds-m-left_medium"
+                            variant="destructive"
+                            label="Cancel"
+                            onclick={handleCancel}>
+                        </lightning-button> -->
+                    </div>
+
+                </div>
+            </lightning-card>
+        </div>
+    </template> 
+
+    
+    <template if:false={isVisible}>
+        <lightning-card title="Access Denied" icon-name="utility:warning">
+            <div class="slds-p-around_medium">
+                You are not authorized to access this feature.
+            </div>
+        </lightning-card>
+    </template>
+</template>

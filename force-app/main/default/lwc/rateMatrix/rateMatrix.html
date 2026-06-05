@@ -1,0 +1,69 @@
+<template>
+
+    <div class="matrix-container">
+
+        <template if:true={matrixData}>
+
+            <table class="matrix-table">
+
+                <!-- HEADER -->
+                <thead>
+
+                    <tr>
+
+                        <th class="header-cell">
+                            Rates (₹/Kg)
+                        </th>
+
+                        <template for:each={zones} for:item="z">
+
+                            <th key={z} class="header-cell">
+
+                                {z}
+
+                            </th>
+
+                        </template>
+
+                    </tr>
+
+                </thead>
+
+                <!-- BODY -->
+                <tbody>
+
+                    <template for:each={rows} for:item="row">
+
+                        <tr key={row.rowLabel}>
+
+                            <!-- ROW HEADER -->
+                            <td class="row-header">
+
+                                {row.rowLabel}
+
+                            </td>
+
+                            <!-- CELLS -->
+                            <template for:each={row.values} for:item="cell">
+
+                                <td key={cell} class="cell">
+
+                                    {cell}
+
+                                </td>
+
+                            </template>
+
+                        </tr>
+
+                    </template>
+
+                </tbody>
+
+            </table>
+
+        </template>
+
+    </div>
+
+</template>

@@ -1,0 +1,238 @@
+<template>
+    <div class="uploader-shell">
+        <!-- Header -->
+        <div class="uploader-header">
+            <div class="header-icon">
+                <lightning-icon icon-name="standard:metrics" size="medium"></lightning-icon>
+            </div>
+            <div class="header-text">
+                <h1 class="header-title">Daily Achievement Upload</h1>
+                <p class="header-subtitle">Upload Excel to update team member achievements</p>
+            </div>
+            <div style="margin-left:auto;">
+                <lightning-button
+                    label="Download Template"
+                    icon-name="utility:download"
+                    variant="neutral"
+                    disabled={downloadButtonDisabled}
+                    onclick={downloadTemplate}>
+                </lightning-button>
+            </div>
+        </div>
+
+        <!-- Step 1: Upload Zone -->
+        <template if:false={hasData}>
+            <div class="upload-section">
+
+                <!-- Hierarchy Selector -->
+                <div class="scope-card">
+                    <div class="scope-header">
+                        <lightning-icon icon-name="utility:filterList" size="x-small"></lightning-icon>
+                        <span class="scope-title">Select Team Members for Template</span>
+                    </div>
+                    <div class="scope-fields">
+                        <lightning-combobox
+                            label="Level"
+                            value={selectedLevel}
+                            options={levelOptions}
+                            placeholder="Select Level..."
+                            onchange={handleLevelChange}>
+                        </lightning-combobox>
+                        <template if:true={showZoneDropdown}>
+                            <lightning-combobox
+                                label="Zone"
+                                value={selectedZoneId}
+                                options={zoneOptions}
+                                placeholder="Select Zone..."
+                                onchange={handleZoneChange}
+                                disabled={isLoadingZones}>
+                            </lightning-combobox>
+                        </template>
+                        <template if:true={showTerritoryDropdown}>
+                            <lightning-combobox
+                                label="Territory"
+                                value={selectedTerritoryId}
+                                options={territoryOptions}
+                                placeholder="Select Territory..."
+                                onchange={handleTerritoryChange}
+                                disabled={isLoadingTerritories}>
+                            </lightning-combobox>
+                        </template>
+                        <template if:true={showTSMDropdown}>
+                            <lightning-combobox
+                                label="TSM"
+                                value={selectedTsmId}
+                                options={tsmOptions}
+                                placeholder="Select TSM..."
+                                onchange={handleTSMChange}
+                                disabled={isLoadingTSMs}>
+                            </lightning-combobox>
+                        </template>
+                        <template if:true={showMemberDropdown}>
+                            <lightning-combobox
+                                label="Team Member"
+                                value={selectedMemberId}
+                                options={memberOptions}
+                                placeholder="Select Team Member..."
+                                onchange={handleMemberChange}
+                                disabled={isLoadingMembers}>
+                            </lightning-combobox>
+                        </template>
+                    </div>
+                    <template if:true={scopeSummary}>
+                        <div class="scope-summary">
+                            <lightning-icon icon-name="utility:people" size="xx-small"></lightning-icon>
+                            <span>{scopeSummary}</span>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Dropzone -->
+                <div class={dropzoneClass}
+                     ondragover={handleDragOver}
+                     ondragleave={handleDragLeave}
+                     ondrop={handleDrop}
+                     onclick={triggerFileInput}>
+                    <div class="dropzone-inner">
+                        <lightning-icon icon-name="doctype:excel" size="large" class="dropzone-icon"></lightning-icon>
+                        <p class="dropzone-title">Drop your Excel file here</p>
+                        <p class="dropzone-subtitle">or click to browse</p>
+                        <p class="dropzone-format">.xlsx / .xls supported</p>
+                    </div>
+                </div>
+                <input type="file"
+                       class="hidden-input"
+                       data-id="fileInput"
+                       accept=".xlsx,.xls"
+                       onchange={handleFileChange} />
+
+                <!-- Template hint -->
+                <div class="template-hint">
+                    <lightning-icon icon-name="utility:info" size="xx-small"></lightning-icon>
+                    <span>Download the pre-filled template and fill in: <strong>Date (DD/MM/YYYY) — required</strong>, No of AWBs, Sales (in Tons), Revenue (in Lacs). Achievements are posted to the matching monthly target.</span>
+                </div>
+
+            </div>
+        </template>
+
+        <!-- Step 2: Preview Table -->
+        <template if:true={hasData}>
+            <div class="preview-section">
+                <!-- File Info Bar -->
+                <div class="file-info-bar">
+                    <div class="file-info-left">
+                        <lightning-icon icon-name="doctype:excel" size="small"></lightning-icon>
+                        <span class="file-name">{fileName}</span>
+                        <span class="row-count">{previewRows.length} rows found</span>
+                    </div>
+                    <div class="file-info-right">
+                        <lightning-button
+                            label="Change File"
+                            icon-name="utility:refresh"
+                            onclick={resetUpload}
+                            variant="neutral"
+                            class="btn-change">
+                        </lightning-button>
+                    </div>
+                </div>
+
+                <!-- Validation Errors Banner -->
+                <template if:true={hasValidationErrors}>
+                    <div class="error-banner">
+                        <lightning-icon icon-name="utility:warning" size="small" variant="warning"></lightning-icon>
+                        <span>{validationErrorMessage}</span>
+                    </div>
+                </template>
+
+                <!-- Preview Table -->
+                <div class="table-wrapper">
+                    <table class="preview-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Team Member</th>
+                                <th>Date</th>
+                                <th>No of AWBs</th>
+                                <th>Sales (Tons)</th>
+                                <th>Revenue (Lacs)</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={previewRows} for:item="row">
+                                <tr key={row.index} class={row.rowClass}>
+                                    <td class="row-num">{row.index}</td>
+                                    <td>{row.teamMember}</td>
+                                    <td>{row.dateValue}</td>
+                                    <td class="num-cell">{row.noOfAWBs}</td>
+                                    <td class="num-cell">{row.salesInTons}</td>
+                                    <td class="num-cell">{row.revenueInLacs}</td>
+                                    <td>
+                                        <template if:false={isProcessed}>
+                                            <span class={row.validationBadgeClass}>{row.validationStatus}</span>
+                                        </template>
+                                        <template if:true={isProcessed}>
+                                            <span class={row.resultBadgeClass}>{row.resultStatus}</span>
+                                            <template if:true={row.resultMessage}>
+                                                <p class="result-msg">{row.resultMessage}</p>
+                                            </template>
+                                        </template>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Action Bar -->
+                <template if:false={isProcessed}>
+                    <div class="action-bar">
+                        <div class="action-summary">
+                            <span class="summary-valid">{validRowCount} valid rows ready</span>
+                            <template if:true={invalidRowCount}>
+                                <span class="summary-invalid">{invalidRowCount} rows with issues</span>
+                            </template>
+                        </div>
+                        <lightning-button
+                            label="Upload Achievements"
+                            icon-name="utility:upload"
+                            variant="brand"
+                            onclick={handleSubmit}
+                            disabled={isUploading}
+                            class="btn-submit">
+                        </lightning-button>
+                    </div>
+                </template>
+
+                <!-- Processing State -->
+                <template if:true={isUploading}>
+                    <div class="uploading-overlay">
+                        <lightning-spinner alternative-text="Uploading..." size="medium"></lightning-spinner>
+                        <p>Updating achievement records...</p>
+                    </div>
+                </template>
+
+                <!-- Post-Upload Summary -->
+                <template if:true={isProcessed}>
+                    <div class="result-summary">
+                        <div class="result-card success">
+                            <p class="result-count">{successCount}</p>
+                            <p class="result-label">Updated</p>
+                        </div>
+                        <div class="result-card error">
+                            <p class="result-count">{errorCount}</p>
+                            <p class="result-label">Failed</p>
+                        </div>
+                        <lightning-button
+                            label="Upload Another File"
+                            icon-name="utility:upload"
+                            variant="brand"
+                            onclick={resetUpload}
+                            class="btn-reset">
+                        </lightning-button>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>

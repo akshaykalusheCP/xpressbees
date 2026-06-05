@@ -1,0 +1,19 @@
+<template>
+    <lightning-card title="Pricing Calculator">
+
+        <lightning-input label="Origin" value={origin} onchange={handleChange}></lightning-input>
+        <lightning-input label="Destination" value={destination} onchange={handleChange}></lightning-input>
+        <lightning-input label="Weight (kg)" type="number" value={weight} onchange={handleChange}></lightning-input>
+
+        <lightning-button label="Calculate" onclick={calculate}></lightning-button>
+
+        <template if:true={result}>
+            <p>Chargeable Weight: {result.chargeableWeight}</p>
+            <p>Base Freight: ₹{result.baseFreight}</p>
+            <p>Fuel Surcharge: ₹{result.fuelSurcharge}</p>
+            <p>GST: ₹{result.gst}</p>
+            <h3>Total: ₹{result.total}</h3>
+        </template>
+
+    </lightning-card>
+</template>

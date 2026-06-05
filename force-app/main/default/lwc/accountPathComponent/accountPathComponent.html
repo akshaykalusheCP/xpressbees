@@ -1,0 +1,39 @@
+<template>
+    <lightning-card title="Account Path">
+
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+
+        <!-- MAIN PATH -->
+        <div class="slds-path slds-m-around_medium">
+            <ul class="slds-path__nav" role="listbox">
+                <template for:each={mainPath} for:item="stage">
+                    <li key={stage.value} class={stage.class}>
+                        <a class="slds-path__link"
+                           data-value={stage.value}
+                           onclick={handleClick}>
+                            <span class="slds-path__title">{stage.label}</span>
+                        </a>
+                    </li>
+                </template>
+            </ul>
+        </div>
+
+        <!-- SUB PATH (always visible) -->
+        <div class="slds-path slds-m-around_medium">
+            <ul class="slds-path__nav" role="listbox">
+                <template for:each={subPath} for:item="stage">
+                    <li key={stage.value} class={stage.class}>
+                        <a class="slds-path__link"
+                           data-value={stage.value}
+                           onclick={handleClick}>
+                            <span class="slds-path__title">{stage.label}</span>
+                        </a>
+                    </li>
+                </template>
+            </ul>
+        </div>
+
+    </lightning-card>
+</template>

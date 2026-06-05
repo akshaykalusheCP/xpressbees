@@ -1,0 +1,138 @@
+<template>
+
+    <lightning-card>
+
+        <!-- ================================================= -->
+        <!-- HERO HEADER -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-around_large">
+
+            <div class="hero-title">
+                Achievement Command Center
+            </div>
+
+            <div class="hero-subtitle">
+                Real-time visibility into hierarchy performance,
+                achievements and attainment tracking.
+            </div>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- ACTION BAR -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-horizontal_large">
+
+            <div class="action-bar">
+
+                <lightning-button-group>
+
+                    <lightning-button
+                        label="Refresh Achievements"
+                        variant="brand"
+                        icon-name="utility:refresh"
+                        onclick={handleRefresh}
+                    >
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Expand All"
+                        onclick={handleExpandAll}
+                    >
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Collapse All"
+                        onclick={handleCollapseAll}
+                    >
+                    </lightning-button>
+
+                </lightning-button-group>
+
+                <div class="refresh-text">
+
+                    Last Refreshed:
+                    {lastRefreshed}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- KPI SECTION -->
+        <!-- ================================================= -->
+
+        <!-- VIEW BY -->
+
+        <!-- ================================================= -->
+        <!-- FILTER SECTION -->
+        <!-- ================================================= -->
+
+
+        <!-- ================================================= -->
+        <!-- TREE GRID SECTION -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-around_large dashboard-section">
+
+            <div class="tree-section-header">
+
+                <div class="section-title">
+                    Hierarchy Performance
+                </div>
+
+                <div class="table-view-control">
+
+                    <lightning-combobox
+                        label="Table View"
+                        variant="label-hidden"
+                        value={selectedTableView}
+                        options={tableViewOptions}
+                        onchange={handleTableViewChange}
+                    >
+                    </lightning-combobox>
+
+                </div>
+
+            </div>
+
+            <template if:true={rows}>
+
+                <div class="tree-grid-wrapper">
+
+                    <lightning-tree-grid
+                        columns={columns}
+                        data={rows}
+                        key-field="id"
+                        expanded-rows={expandedRows}
+                        hide-checkbox-column
+                    >
+                    </lightning-tree-grid>
+
+                </div>
+
+            </template>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- LOADING -->
+        <!-- ================================================= -->
+
+        <template if:true={loading}>
+
+            <lightning-spinner
+                alternative-text="Loading"
+                size="medium"
+            >
+            </lightning-spinner>
+
+        </template>
+
+    </lightning-card>
+
+</template>

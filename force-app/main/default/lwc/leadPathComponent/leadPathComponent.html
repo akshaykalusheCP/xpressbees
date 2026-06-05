@@ -1,0 +1,63 @@
+<template>
+
+    <lightning-card>
+
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+
+        <!-- MAIN PATH -->
+        <div class="slds-path slds-m-around_medium">
+            <ul class="slds-path__nav">
+                <template for:each={mainPath} for:item="stage">
+                    <li key={stage.value} class={stage.class}>
+                        <a class="slds-path__link" data-value={stage.value} onclick={handleClick}>
+
+                            <span class="slds-path__stage">
+                                <lightning-icon
+    icon-name="utility:check"
+    size="xx-small"
+    class="slds-path__icon"
+    style="--slds-c-icon-color-foreground: white; --slds-c-icon-color-foreground-default: white;">
+</lightning-icon>
+                            </span>
+
+                            <span class="slds-path__title">
+                                {stage.label}
+                            </span>
+                        </a>
+                    </li>
+                </template>
+            </ul>
+        </div>
+
+        <!-- SUB PATH -->
+        <template if:true={showSubPath}>
+            <div class="slds-path slds-m-around_medium">
+                <ul class="slds-path__nav">
+                    <template for:each={subPath} for:item="stage">
+                        <li key={stage.value} class={stage.class}>
+                            <a class="slds-path__link" data-value={stage.value} onclick={handleClick}>
+
+                                <span class="slds-path__stage">
+                                    <lightning-icon
+                                        icon-name="utility:check"
+                                        size="xx-small"
+                                        class="slds-path__icon"
+                                        style="--slds-c-icon-color-foreground: white; --slds-c-icon-color-foreground-default: white;">
+                                    </lightning-icon>
+                                </span>
+
+                                <span class="slds-path__title">
+                                    {stage.label}
+                                </span>
+                            </a>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
+
+    </lightning-card>
+
+</template>

@@ -1,0 +1,169 @@
+<template>
+<div class="slds-p-around_large slds-scrollable">
+<lightning-card  variant="Narrow"  title="Create Pricing" icon-name="standard:opportunity">
+
+<lightning-card  variant="Narrow"  title="Service Selection">
+<div class="slds-m-around_medium">
+	<lightning-combobox
+		name="Template For"
+		label="Template For"
+		value={templateforwhom}
+		placeholder="For Whom"
+		options={templateforwhomoptions}
+		onchange={handleChangeTemplateSelection} ></lightning-combobox>
+</div>
+<div class="slds-m-around_medium">
+<lightning-dual-listbox name="options"
+						label="Select Service"
+						source-label="Available"
+						selected-label="Selected"
+						field-level-help="Select your Service "
+						options={serviceDisplayLst}
+						value={selectedValuesServiceType}
+						onchange={handleChangeServiceTypeSelection}
+						required ></lightning-dual-listbox>
+</div> 
+
+<table class="slds-table slds-table_bordered slds-table_col-bordered slds-m-around_medium
+             slds-table_striped slds-table_fixed-layout slds-table_resizable-cols" style="width:99%">
+	<thead>
+		<tr class="slds-line-height_reset slds-p-left_medium">
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Service Name">Service Name</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Dom/Int">Dom/Int</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Vertical">Vertical</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="MOT">MOT</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Direction">Direction</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="TAT Catagory">TAT Catagory</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Add-ons">Add-ons</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Surcharge">Surcharge</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Addon Button">Select Addons</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Servicecharge Button">Select Surcharges</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Discount">Discount</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Weight Group">Weight Group</div>
+			</th>
+		</tr>
+	</thead>
+	<tbody>
+		<template for:each={selectedServiceData} for:item="item" for:index="index">
+			<tr key={item.id}>
+				<td data-label="Service Name">
+					<div class="slds-truncate" title={item.label}>{item.label}</div>
+				</td>
+				<td data-label="Dom/Int">
+					<div class="slds-truncate" title={item.DomInt}>{item.DomInt}</div>
+				</td>
+				<td data-label="Vertical">
+					<div class="slds-truncate" title={item.Vertical}>{item.Vertical}</div>
+				</td>
+				 <td data-label="MOT">
+					<div class="slds-truncate" title={item.MOT}>{item.MOT}</div>
+				</td>
+				<td data-label="Direction">
+					<div class="slds-truncate" title={item.Direction}>{item.Direction}</div>
+				</td>
+				<td data-label="TAT Catagory">
+					<div class="slds-truncate" title={item.TATCatagory}>{item.TATCatagory}</div>
+				</td>
+				<td data-label="Selected Addons" default ="-1">
+					<div class="slds-truncate" title={item.Addons}>{item.Addons}</div>
+				</td>
+				<td data-label="Selected Surcharge">
+					<div class="slds-truncate" title={item.Surcharge}>{item.Surcharge}</div>
+				</td>
+				<td data-label="Addon Button">
+				   <lightning-button data-name = {item.ServiceCode} variant="brand" label="Addons" onclick={handleClickAddon} class="slds-m-left_x-small"></lightning-button>
+				</td>
+				<td data-label="Servicecharge Button">
+				   <lightning-button data-name = {item.ServiceCode} variant="brand" label="Surcharges" onclick={handleClickSurcharge} class="slds-m-left_x-small"></lightning-button>
+				</td> 
+				<td data-label="Discount">
+				<input type="checkbox" data-name = {item.ServiceCode}  name="Discount" id="Discount" onclick={handleClickDiscount} />
+				</td> 
+				<td data-label="Weight Group">
+					<lightning-dual-listbox data-name = {item.ServiceName}
+						label="Select Weight Group"
+						source-label="Available"
+						selected-label="Selected"
+						field-level-help="Select Weight Group "
+						options={weightGroupOptions}
+						value={valueForWeightGroup}
+						onchange={handleChangeWeightGroupOptions}
+						required ></lightning-dual-listbox>
+				</td> 
+			</tr>
+		</template>
+	</tbody>
+</table> 
+</lightning-card>
+
+<template if:true={showAddonSelection} >
+<div class="form-popup">
+<lightning-card  class="slds-m-around_medium" variant="Base variant"  title="Add On Selection">
+<lightning-dual-listbox class="slds-m-around_medium" name="options"
+						label="Select Add-on"
+						source-label="Available"
+						selected-label="Selected"
+						field-level-help="Select Add-on service "
+						options={addonOptionLst}
+						value={selectedValuesAddons}
+						onchange={handleChangeAddonSelection}></lightning-dual-listbox></lightning-card>  
+						<div class="slds-align_absolute-center"  > 
+						  <lightning-button variant="destructive" label="Cancel" title="Destructive action" onclick={handleClickSelectedAddonCancel} class="slds-p-around_medium"></lightning-button>
+						  <lightning-button variant="success" label="Done" title="Successful action" onclick={handleClickSelectedAddon} class="slds-p-around_medium"></lightning-button>
+						</div>
+						
+ </div>                   
+</template>
+
+
+
+<template if:true={showSurchargeSelection} >
+<div class="form-popup">
+<lightning-card class="slds-m-around_medium"  variant="Narrow"  title="Surcharges">
+<lightning-dual-listbox name="options" class="slds-m-around_medium"
+						label="Select Surcharges"
+						source-label="Available"
+						selected-label="Selected"
+						field-level-help="Select Surcharge "
+						options={surchargelst}
+						value={selectedValueSurcharges}
+						onchange={handleChangeSurchargesSelection}></lightning-dual-listbox>
+						<div class="slds-align_absolute-center"  > 
+						 <lightning-button variant="destructive" label="Cancel" title="Destructive action" onclick={handleClickSelectedSurchargeCancel} class="slds-p-around_medium"></lightning-button>
+						 <lightning-button variant="success" label="Done" title="Successful action" onclick={handleClickSelectedSurgeCharge} class="slds-p-around_medium"></lightning-button>
+						 </div>
+
+		</lightning-card>
+  </div>                   
+</template>
+<div class="slds-align_absolute-center"  > 
+	<lightning-button variant="destructive" label="Cancel" title="Destructive action" onclick={handleClickOnCancelPricingMatrix} class="slds-p-around_medium"></lightning-button>
+    <lightning-button variant="success" label="Next" title="Successful action" onclick={handleClickOnPricingMatrix} class="slds-p-around_medium"></lightning-button>
+ </div>
+
+</lightning-card>
+ </div>
+</template>

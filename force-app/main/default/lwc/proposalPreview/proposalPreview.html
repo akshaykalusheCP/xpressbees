@@ -1,0 +1,35 @@
+<template>
+
+    <lightning-card title="Proposal Preview">
+
+        <template for:each={sections} for:item="sec">
+
+            <div key={sec.title} class="proposal-section">
+
+                <!-- SECTION TITLE -->
+                <h2>{sec.title}</h2>
+
+                <!-- TEXT SECTION -->
+                <template if:true={sec.isText}>
+                    <p>{sec.body}</p>
+                </template>
+
+                <!-- RATE MATRIX -->
+                <template if:true={sec.isRateMatrix}>
+                    <c-rate-matrix tier={tier}></c-rate-matrix>
+                </template>
+
+                <!-- PRICING -->
+                <template if:true={sec.isPricing}>
+                    <!-- <c-pricing-calculator></c-pricing-calculator> -->
+                </template>
+
+            </div>
+
+        </template>
+        <lightning-button label="Generate PDF" onclick={handleGeneratePdf}>
+        </lightning-button>
+
+    </lightning-card>
+
+</template>

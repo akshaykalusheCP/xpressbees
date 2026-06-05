@@ -1,0 +1,45 @@
+.matrix-container {
+    overflow-x: auto;
+    margin-top: 12px;
+}
+
+.title {
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+/* TABLE */
+.matrix-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+}
+
+/* HEADER */
+.header-cell {
+    background-color: #f4f6f9;
+    font-weight: bold;
+    text-align: center;
+    border: 1px solid #d8dde6;
+    padding: 6px;
+}
+
+/* ROW HEADER */
+.row-header {
+    font-weight: bold;
+    text-align: center;
+    border: 1px solid #d8dde6;
+    background-color: #fafafa;
+}
+
+/* DATA CELLS */
+.cell {
+    text-align: center;
+    border: 1px solid #d8dde6;
+    padding: 5px;
+}
+
+/* HOVER EFFECT (optional) */
+.matrix-table tr:hover {
+    background-color: #f9f9f9;
+}

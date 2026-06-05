@@ -1,0 +1,40 @@
+<template>
+    <template if:true={isVisible}>
+    <div class="outer-container">
+        <lightning-card title="Opportunity Target Uploader" icon-name="action:add_file">
+            <div class="inner-content slds-p-around_medium">
+                <lightning-button 
+                    variant="brand" 
+                    label="Download Template" 
+                    onclick={downloadTemplate} 
+                    class="slds-m-bottom_medium">
+                </lightning-button>
+
+                <lightning-file-upload
+                    label="Upload CSV File"
+                    name="fileUploader"
+                    accept={acceptedFormats}
+                    record-id={recordId}
+                    onuploadfinished={handleUploadFinished}
+                    class="slds-m-bottom_medium">
+                </lightning-file-upload>
+
+                <lightning-button 
+                    variant="success" 
+                    label="Start Import" 
+                    onclick={importData} 
+                    class="slds-m-bottom_medium">
+                </lightning-button>
+            </div>
+        </lightning-card>
+    </div>
+    </template>
+
+    <template if:false={isVisible}>
+        <lightning-card title="Access Denied" icon-name="utility:warning">
+            <div class="slds-p-around_medium">
+                You are not authorized to access this feature.
+            </div>
+        </lightning-card>
+    </template>
+</template>

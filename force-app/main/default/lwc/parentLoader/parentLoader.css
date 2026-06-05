@@ -1,0 +1,12 @@
+.outer-container {
+    display: flex;
+    justify-content: center;
+    padding: 2rem;
+    background-color: #f3f2f2; /* SLDS token: slds-g-color-neutral-1 */
+}
+
+.inner-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
