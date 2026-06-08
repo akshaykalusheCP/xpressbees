@@ -286,20 +286,36 @@ handleContinueToTable() {
 
             
             'Account Id',
-            'Account Name',
-            'Revenue Target(in lakhs)',
-            'Volume Target(in tons)'
+              'XB Client Business Account ID',
+    'XB Client ID / Customer Code',
+    'XB Client Business Detail ID',
+
+
+            'Client Name (Qualified Account)',
+            'Revenue Target(In Lakhs)',
+            'Volume Target(In Tons)'
         ];
 
         const rowData = accountsData.map(account => ({
 
-            'Account Name': account.Name,
 
             'Account Id': account.Id,
 
-            'Revenue Target(in lakhs)': '',
+            'XB Client Business Account ID':
+        account.Account_Id__c,
 
-            'Volume Target(in tons)': ''
+    'XB Client ID / Customer Code':
+        account.XB_Client_ID_Customer_Code__c,
+
+    'XB Client Business Detail ID':
+        account.XB_Client_Business_Detail_ID__c,
+                    
+                    'Client Name (Qualified Account)': account.Name,
+
+
+            'Revenue Target(In Lakhs)': '',
+
+            'Volume Target(In Tons)': ''
         }));
 
         /* eslint-disable no-undef */
@@ -313,7 +329,14 @@ handleContinueToTable() {
 
         worksheet['!cols'] = [
 
-            { wch: 38 },
+  { hidden: true }, // Account Id
+
+    { wch: 25 }, // XB Client Business Account ID
+
+    { wch: 25 }, // Customer Code
+
+    { wch: 25 }, // Business Detail ID
+            { wch: 30},
 
             { wch: 22 },
 
@@ -445,28 +468,37 @@ handleContinueToTable() {
                         rowKey: 'row-' + index,
 
                         Id: accountId,
+                        XB_Account_Id:
+    row['XB Client Business Account ID'] || '',
+
+XB_Customer_Code:
+    row['XB Client ID / Customer Code'] || '',
+
+XB_Business_Detail_Id:
+    row['XB Client Business Detail ID'] || '',
 
                         Name:
-                            row['Account Name'] ||
+                            row['Client Name (Qualified Account)'] ||
                             row['Account'] ||
+                            
                             '',
 
                         Revenue_Target__c:
 
-                            row['Revenue Target(in lakhs)'] !== ''
+                            row['Revenue Target(In Lakhs)'] !== ''
 
                                 ? Number(
-                                    row['Revenue Target(in lakhs)']
+                                    row['Revenue Target(In Lakhs)']
                                   )
 
                                 : null,
 
                         Volume_Target__c:
 
-                            row['Volume Target(in tons)'] !== ''
+                            row['Volume Target(In Tons)'] !== ''
 
                                 ? Number(
-                                    row['Volume Target(in tons)']
+                                    row['Volume Target(In Tons)']
                                   )
 
                                 : null

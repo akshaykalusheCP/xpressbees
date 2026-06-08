@@ -4,6 +4,7 @@ public with sharing class AchievementUploadController {
 
     public class MemberTemplateRow {
         @AuraEnabled public String  memberName             { get; set; }
+        @AuraEnabled public String  employeeCode           { get; set; }
         @AuraEnabled public String  clientName             { get; set; }
         @AuraEnabled public String  xbClientBusinessAccId  { get; set; }
         @AuraEnabled public String  xbClientBusinessDetId  { get; set; }
@@ -11,14 +12,16 @@ public with sharing class AchievementUploadController {
     }
 
     public class AchievementRow {
-        @AuraEnabled public String  teamMember      { get; set; }
-        @AuraEnabled public String  clientName      { get; set; }
-        @AuraEnabled public String  accountId       { get; set; }
-        @AuraEnabled public String  accountTargetId { get; set; }
-        @AuraEnabled public String  dateValue       { get; set; }
-        @AuraEnabled public Decimal noOfAWBs        { get; set; }
-        @AuraEnabled public Decimal salesInTons     { get; set; }
-        @AuraEnabled public Decimal revenueInLacs   { get; set; }
+        @AuraEnabled public String  teamMember        { get; set; }
+        @AuraEnabled public String  clientName        { get; set; }
+        @AuraEnabled public String  accountId         { get; set; }
+        @AuraEnabled public String  accountTargetId   { get; set; }
+        @AuraEnabled public String  xbClientAccountId { get; set; }
+        @AuraEnabled public String  employeeCode      { get; set; }
+        @AuraEnabled public String  dateValue         { get; set; }
+        @AuraEnabled public Decimal noOfAWBs          { get; set; }
+        @AuraEnabled public Decimal salesInTons       { get; set; }
+        @AuraEnabled public Decimal revenueInLacs     { get; set; }
     }
 
     public class UploadResult {
@@ -61,21 +64,21 @@ public with sharing class AchievementUploadController {
         List<Team_Member__c> members = new List<Team_Member__c>();
 
         if (selectionType == 'India') {
-            members = [SELECT Id, Name, User__c FROM Team_Member__c ORDER BY Name];
+            members = [SELECT Id, Name, Employee_Code__c, User__c FROM Team_Member__c ORDER BY Name];
         } else if (selectionType == 'Zone') {
             Set<Id> terrIds = new Set<Id>();
             for (Territory__c t : [SELECT Id FROM Territory__c WHERE Zone_custom__c = :selectionId]) {
                 terrIds.add(t.Id);
             }
             if (!terrIds.isEmpty()) {
-                members = [SELECT Id, Name, User__c FROM Team_Member__c WHERE Territory__c IN :terrIds ORDER BY Name];
+                members = [SELECT Id, Name, Employee_Code__c, User__c FROM Team_Member__c WHERE Territory__c IN :terrIds ORDER BY Name];
             }
         } else if (selectionType == 'Territory') {
-            members = [SELECT Id, Name, User__c FROM Team_Member__c WHERE Territory__c = :selectionId ORDER BY Name];
+            members = [SELECT Id, Name, Employee_Code__c, User__c FROM Team_Member__c WHERE Territory__c = :selectionId ORDER BY Name];
         } else if (selectionType == 'TSM') {
-            members = [SELECT Id, Name, User__c FROM Team_Member__c WHERE TSM__c = :selectionId AND Id != :selectionId ORDER BY Name];
+            members = [SELECT Id, Name, Employee_Code__c, User__c FROM Team_Member__c WHERE TSM__c = :selectionId AND Id != :selectionId ORDER BY Name];
         } else if (selectionType == 'Member') {
-            members = [SELECT Id, Name, User__c FROM Team_Member__c WHERE Id = :selectionId LIMIT 1];
+            members = [SELECT Id, Name, Employee_Code__c, User__c FROM Team_Member__c WHERE Id = :selectionId LIMIT 1];
         }
 
         if (members.isEmpty()) return new List<MemberTemplateRow>();
@@ -107,6 +110,7 @@ public with sharing class AchievementUploadController {
             if (member == null) continue;
             MemberTemplateRow row = new MemberTemplateRow();
             row.memberName             = member.Name;
+            row.employeeCode           = member.Employee_Code__c != null ? member.Employee_Code__c : '';
             row.clientName             = acc.Name;
             row.xbClientBusinessAccId  = acc.Account_Id__c                    != null ? acc.Account_Id__c                    : '';
             row.xbClientBusinessDetId  = acc.XB_Client_Business_Detail_ID__c  != null ? acc.XB_Client_Business_Detail_ID__c  : '';
@@ -124,9 +128,10 @@ public with sharing class AchievementUploadController {
         if (rows == null || rows.isEmpty()) return results;
 
         // ── Collect IDs / names from incoming rows ─────────────────────────────
-        Set<Id>     directAtIds  = new Set<Id>();      // Account Target IDs
-        Set<Id>     directAccIds = new Set<Id>();      // Account IDs
-        Set<String> clientNames  = new Set<String>();  // Account name fallback
+        Set<Id>     directAtIds      = new Set<Id>();      // Account Target IDs
+        Set<Id>     directAccIds     = new Set<Id>();      // Account IDs
+        Set<String> xbClientAccIds   = new Set<String>();  // XB external Account_Id__c
+        Set<String> clientNames      = new Set<String>();  // Account name fallback
 
         for (AchievementRow row : rows) {
             Id atId = safeId(row.accountTargetId);
@@ -135,6 +140,7 @@ public with sharing class AchievementUploadController {
             Id accId = safeId(row.accountId);
             if (accId != null) directAccIds.add(accId);
 
+            if (String.isNotBlank(row.xbClientAccountId)) xbClientAccIds.add(row.xbClientAccountId.trim());
             if (String.isNotBlank(row.clientName)) clientNames.add(row.clientName.trim());
         }
 
@@ -155,7 +161,7 @@ public with sharing class AchievementUploadController {
         if (!directAtIds.isEmpty()) {
             for (Account_Target__c at : [
                 SELECT Id, Qualified_Account__c, Period_Label__c,
-                       Achieved_Revenue__c, Achieved_Volume__c
+                       Achieved_Revenue__c, Achieved_Volume_In_Tons__c
                 FROM Account_Target__c
                 WHERE Id IN :directAtIds
             ]) {
@@ -166,7 +172,17 @@ public with sharing class AchievementUploadController {
             }
         }
 
-        // Resolve account names → IDs for Query 2 fallback
+        // Resolve XB external Account_Id__c → Salesforce Account Id (reliable, new template)
+        Map<String, Id> xbAccIdToSfId = new Map<String, Id>();
+        if (!xbClientAccIds.isEmpty()) {
+            for (Account acc : [SELECT Id, Account_Id__c FROM Account WHERE Account_Id__c IN :xbClientAccIds]) {
+                if (String.isNotBlank(acc.Account_Id__c) && !xbAccIdToSfId.containsKey(acc.Account_Id__c)) {
+                    xbAccIdToSfId.put(acc.Account_Id__c, acc.Id);
+                }
+            }
+        }
+
+        // Resolve account names → IDs for Query 2 fallback (only used when XB ID and direct IDs are absent)
         Map<String, Id> nameToAccId = new Map<String, Id>();
         if (!clientNames.isEmpty()) {
             for (Account acc : [SELECT Id, Name FROM Account WHERE Name IN :clientNames]) {
@@ -176,12 +192,13 @@ public with sharing class AchievementUploadController {
 
         // Query 2 — by Account ID + Period Label (fallback when AT ID blank/old template)
         Set<Id> allAccIds = new Set<Id>(directAccIds);
+        allAccIds.addAll(xbAccIdToSfId.values());
         allAccIds.addAll(nameToAccId.values());
 
         if (!allAccIds.isEmpty() && !periodLabels.isEmpty()) {
             for (Account_Target__c at : [
                 SELECT Id, Qualified_Account__c, Period_Label__c,
-                       Achieved_Revenue__c, Achieved_Volume__c
+                       Achieved_Revenue__c, Achieved_Volume_In_Tons__c
                 FROM Account_Target__c
                 WHERE Qualified_Account__c IN :allAccIds
                   AND Period_Label__c IN :periodLabels
@@ -202,6 +219,11 @@ public with sharing class AchievementUploadController {
             results.add(result);
 
             // Basic validations
+            if (String.isBlank(row.employeeCode)) {
+                result.status  = 'Error';
+                result.message = 'Employee Code is blank';
+                continue;
+            }
             if (String.isBlank(row.clientName)) {
                 result.status  = 'Error';
                 result.message = 'Client Name is blank';
@@ -228,7 +250,13 @@ public with sharing class AchievementUploadController {
                 if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
             }
 
-            // 3. Account Name + Period
+            // 3. XB external Account_Id__c + Period (new template — reliable unique match)
+            if (at == null && String.isNotBlank(row.xbClientAccountId)) {
+                Id accId = xbAccIdToSfId.get(row.xbClientAccountId.trim());
+                if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
+            }
+
+            // 4. Account Name + Period (last resort — ambiguous if duplicate names exist)
             if (at == null) {
                 Id accId = nameToAccId.get(row.clientName.trim());
                 if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
@@ -242,7 +270,7 @@ public with sharing class AchievementUploadController {
 
             // Accumulate into the DML map (multiple rows for same AT add up, including existing DB values)
             Account_Target__c pending = toUpdate.containsKey(at.Id) ? toUpdate.get(at.Id) : at;
-            pending.Achieved_Volume__c  = (pending.Achieved_Volume__c  == null ? 0 : pending.Achieved_Volume__c)  + (row.salesInTons  == null ? 0 : row.salesInTons);
+            pending.Achieved_Volume_In_Tons__c  = (pending.Achieved_Volume_In_Tons__c  == null ? 0 : pending.Achieved_Volume_In_Tons__c)  + (row.salesInTons  == null ? 0 : row.salesInTons);
             pending.Achieved_Revenue__c = (pending.Achieved_Revenue__c == null ? 0 : pending.Achieved_Revenue__c) + (row.revenueInLacs == null ? 0 : row.revenueInLacs);
             toUpdate.put(at.Id, pending);
 

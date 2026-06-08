@@ -376,6 +376,41 @@ background:#f3f3f3;
                         background:#f8fafc;
                     ">
 
+                       <th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client Business Account ID
+</th>
+
+<th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client ID / Customer Code
+</th>
+
+<th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client Business Detail ID
+</th>
+
+
+
                         <th style="
                             padding:1rem;
                             text-align:left;
@@ -384,7 +419,17 @@ background:#f3f3f3;
                             background:#f8fafc;
                             z-index:5;
                         ">
-                            Account Id
+Client Name (Qualified Account)                        </th>
+
+                        <th style="
+                            padding:1rem;
+                            text-align:left;
+                            position:sticky;
+                            top:0;
+                            background:#f8fafc;
+                            z-index:5;
+                        ">
+                            Revenue Target (In Lakhs)
                         </th>
 
                         <th style="
@@ -395,29 +440,7 @@ background:#f3f3f3;
                             background:#f8fafc;
                             z-index:5;
                         ">
-                            Account Name
-                        </th>
-
-                        <th style="
-                            padding:1rem;
-                            text-align:left;
-                            position:sticky;
-                            top:0;
-                            background:#f8fafc;
-                            z-index:5;
-                        ">
-                            Revenue Target (Lakhs)
-                        </th>
-
-                        <th style="
-                            padding:1rem;
-                            text-align:left;
-                            position:sticky;
-                            top:0;
-                            background:#f8fafc;
-                            z-index:5;
-                        ">
-                            Volume Target (Tons)
+                            Volume Target (In Tons)
                         </th>
 
                     </tr>
@@ -430,13 +453,21 @@ background:#f3f3f3;
 
                         <tr key={acc.rowKey}>
 
-                            <td style="padding:1rem;">
-                                {acc.Id}
-                            </td>
+<td style="padding:1rem;">
+    {acc.XB_Account_Id}
+</td>
 
-                            <td style="padding:1rem;">
-                                {acc.Name}
-                            </td>
+<td style="padding:1rem;">
+    {acc.XB_Customer_Code}
+</td>
+
+<td style="padding:1rem;">
+    {acc.XB_Business_Detail_Id}
+</td>
+
+<td style="padding:1rem;">
+    {acc.Name}
+</td>
 
                             <td style="padding:1rem;">
 

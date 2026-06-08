@@ -109,7 +109,7 @@
                 <!-- Template hint -->
                 <div class="template-hint">
                     <lightning-icon icon-name="utility:info" size="xx-small"></lightning-icon>
-                    <span>Download the pre-filled template and fill in: <strong>Date (DD/MM/YYYY) — required</strong>, No of AWBs, Sales (in Tons), Revenue (in Lacs). Achievements are posted to the matching monthly target.</span>
+                    <span>Download the pre-filled template and fill in: <strong>Date (DD/MM/YYYY) — required</strong>, Sales (in Tons), Revenue (in Lacs). Achievements are posted to the matching monthly target.</span>
                 </div>
 
             </div>
@@ -151,6 +151,7 @@
                             <tr>
                                 <th>#</th>
                                 <th>Team Member</th>
+                                <th>Emp Code</th>
                                 <th>Date</th>
                                 <th>No of AWBs</th>
                                 <th>Sales (Tons)</th>
@@ -163,6 +164,7 @@
                                 <tr key={row.index} class={row.rowClass}>
                                     <td class="row-num">{row.index}</td>
                                     <td>{row.teamMember}</td>
+                                    <td><span class="emp-code">{row.employeeCode}</span></td>
                                     <td>{row.dateValue}</td>
                                     <td class="num-cell">{row.noOfAWBs}</td>
                                     <td class="num-cell">{row.salesInTons}</td>

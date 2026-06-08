@@ -15,6 +15,7 @@ const EXPECTED_COLUMNS = {
     'client name (qualified account)': 'clientName',
     'account id': 'accountId',
     'account target id': 'accountTargetId',
+    'xb client business account id': 'xbClientAccountId',
     'employee code': 'employeeCode',
     'period': 'periodLabel',
     'revenue target (in lacs)': 'revenueTarget',
@@ -27,7 +28,7 @@ const EXPECTED_COLUMNS = {
     'revenue(in lacs)': 'revenueInLacs'
 };
 
-const REQUIRED_FIELDS = ['clientName', 'dateValue', 'salesInTons', 'revenueInLacs'];
+const REQUIRED_FIELDS = ['employeeCode', 'clientName', 'dateValue', 'salesInTons', 'revenueInLacs'];
 
 export default class AchievementUploader extends LightningElement {
     @track previewRows = [];
@@ -331,6 +332,8 @@ export default class AchievementUploader extends LightningElement {
                 clientName: mapped.clientName || '',
                 accountId: mapped.accountId || '',
                 accountTargetId: mapped.accountTargetId || '',
+                xbClientAccountId: mapped.xbClientAccountId || '',
+                employeeCode: mapped.employeeCode || '',
                 dateValue: mapped.dateValue || '',
                 noOfAWBs: mapped.noOfAWBs || 0,
                 salesInTons: mapped.salesInTons || 0,
@@ -378,6 +381,7 @@ export default class AchievementUploader extends LightningElement {
             'XB Client Business Account ID',
             'XB Client Business Detail ID',
             'XB Client ID / Customer Code',
+            'Employee Code',
             'Date',
             'No of AWBs',
             'Sales (in Tons)',
@@ -390,6 +394,7 @@ export default class AchievementUploader extends LightningElement {
             m.xbClientBusinessAccId  || '',
             m.xbClientBusinessDetId  || '',
             m.xbClientIdCustomerCode || '',
+            m.employeeCode,
             '',
             '',
             '',
@@ -400,7 +405,7 @@ export default class AchievementUploader extends LightningElement {
         ws1['!cols'] = [
             { wch: 22 }, { wch: 30 }, { wch: 28 },
             { wch: 28 }, { wch: 26 }, { wch: 16 },
-            { wch: 14 }, { wch: 18 }, { wch: 18 }
+            { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 18 }
         ];
         XLSX.utils.book_append_sheet(wb, ws1, 'Daily Achievements');
 
@@ -413,6 +418,7 @@ export default class AchievementUploader extends LightningElement {
             ['• XB Client Business Account ID   — Pre-filled (reference only). XB account identifier.'],
             ['• XB Client Business Detail ID    — Pre-filled (reference only). XB business detail identifier.'],
             ['• XB Client ID / Customer Code    — Pre-filled (reference only). XB customer code.'],
+            ['• Employee Code                   — Pre-filled. Do NOT modify.'],
             ['• Date                            — Date of achievement (DD/MM/YYYY) — REQUIRED'],
             ['• No of AWBs                      — Number of AWBs for the day'],
             ['• Sales (in Tons)                 — Sales volume in metric tons — REQUIRED'],
@@ -448,6 +454,8 @@ export default class AchievementUploader extends LightningElement {
             clientName: r.clientName,
             accountId: r.accountId || '',
             accountTargetId: r.accountTargetId || '',
+            xbClientAccountId: r.xbClientAccountId || '',
+            employeeCode: String(r.employeeCode).trim(),
             dateValue: r.dateValue,
             noOfAWBs: parseFloat(r.noOfAWBs) || 0,
             salesInTons: parseFloat(r.salesInTons) || 0,

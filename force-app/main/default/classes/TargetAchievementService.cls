@@ -8,6 +8,10 @@
  */
 public with sharing class TargetAchievementService {
 
+    // Prevents multiple calls to refreshAchievements() in the same transaction
+    // (e.g. when a trigger fires for a bulk update of Account_Target__c records)
+    public static Boolean refreshAlreadyQueued = false;
+
     private static final String SEP    = '════════════════════════════════════════';
     private static final String SEP_SM = '────────────────────────────────────────';
     private static final String TICK   = '[OK]';
@@ -117,7 +121,7 @@ public with sharing class TargetAchievementService {
                    Parent_Member_Target__c,
                    Qualified_Account__r.Name,
                    Achieved_Revenue__c,
-                   Achieved_Volume__c
+                   Achieved_Volume_In_Tons__c
             FROM Account_Target__c
             WHERE Parent_Member_Target__c != null
         ];
@@ -131,7 +135,7 @@ public with sharing class TargetAchievementService {
         for (Account_Target__c at : accountTargets) {
             Id      mtId = at.Parent_Member_Target__c;
             Decimal rev  = at.Achieved_Revenue__c != null ? at.Achieved_Revenue__c : 0;
-            Decimal vol  = at.Achieved_Volume__c  != null ? at.Achieved_Volume__c  : 0;
+            Decimal vol  = at.Achieved_Volume_In_Tons__c  != null ? at.Achieved_Volume_In_Tons__c  : 0;
 
             revenueMap.put(mtId, (revenueMap.containsKey(mtId) ? revenueMap.get(mtId) : 0) + rev);
             volumeMap.put(mtId,  (volumeMap.containsKey(mtId)  ? volumeMap.get(mtId)  : 0) + vol);

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <description>When an Account Target achievement value is updated, rolls up achievements to Member, Territory, and Zone.</description>
+    <label>Account Target Achievement On Update</label>
+    <processMetadataValues>
+        <name>BuilderType</name>
+        <value><stringValue>LightningFlowBuilder</stringValue></value>
+    </processMetadataValues>
+    <processType>AutoLaunchedFlow</processType>
+    <start>
+        <locationX>50</locationX>
+        <locationY>0</locationY>
+        <connector>
+            <targetReference>Refresh_Achievements</targetReference>
+        </connector>
+        <filterLogic>OR</filterLogic>
+        <filters>
+            <field>Achieved_Revenue__c</field>
+            <operator>IsChanged</operator>
+            <value><booleanValue>true</booleanValue></value>
+        </filters>
+        <filters>
+            <field>Achieved_Volume__c</field>
+            <operator>IsChanged</operator>
+            <value><booleanValue>true</booleanValue></value>
+        </filters>
+        <object>Account_Target__c</object>
+        <recordTriggerType>Update</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+    <actionCalls>
+        <name>Refresh_Achievements</name>
+        <label>Refresh Achievements</label>
+        <locationX>50</locationX>
+        <locationY>200</locationY>
+        <actionName>AccountTargetRefreshInvocable</actionName>
+        <actionType>apex</actionType>
+        <inputParameters>
+            <name>recordId</name>
+            <value><elementReference>$Record.Id</elementReference></value>
+        </inputParameters>
+    </actionCalls>
+    <status>Active</status>
+</Flow>

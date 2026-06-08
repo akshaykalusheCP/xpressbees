@@ -13,12 +13,24 @@ public with sharing class accountTemplateController {
 
         try {
             return [
-                SELECT Id, Name
-                FROM   Account
-                WHERE  OwnerId = :userId
-                WITH   USER_MODE
-                ORDER BY Name ASC
-                LIMIT  2000
+               SELECT
+    Id,
+    Name,
+    Account_Id__c,
+    XB_Client_ID_Customer_Code__c,
+    XB_Client_Business_Detail_ID__c
+FROM Account
+WHERE OwnerId = :userId
+AND Stage__c IN (
+    'Onboarded',
+    'Activated',
+    'Reactivated'
+)
+AND Is_Grandparent__c = FALSE
+AND Is_Grandchild__c = FALSE
+WITH USER_MODE
+ORDER BY Name ASC
+LIMIT 2000
             ];
         } catch (Exception e) {
             throw new AuraHandledException(

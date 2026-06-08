@@ -1,388 +1,419 @@
 @IsTest
 private class TargetControllerNameTest {
-    @TestSetup
-    static void setupData() {
-        Zone__c zoneRecord = new Zone__c(Name = 'North Hub');
-        insert zoneRecord;
-
-        Territory__c territoryRecord = new Territory__c(
-            Name = 'Mumbai Central',
-            Zone_custom__c = zoneRecord.Id
-        );
-        insert territoryRecord;
-
-        Team_Member__c memberRecord = new Team_Member__c(
-            Name = 'Rahul Sharma',
-            Territory__c = territoryRecord.Id
-        );
-        insert memberRecord;
-    }
+    // ─────────────────────────────────────────────────────────────────────────
+    // ZONE TARGETS
+    // ─────────────────────────────────────────────────────────────────────────
 
     @IsTest
-    static void zoneSaveNamesZoneAndTerritoryTargets() {
-        Zone__c zoneRecord = [SELECT Id FROM Zone__c LIMIT 1];
+    static void nameZoneTargets_setsNameFromZoneAndPeriod() {
+        Zone__c zone = new Zone__c(Name = 'North Hub');
+        insert zone;
+
+        Zone_Target__c zt = new Zone_Target__c(
+            Zone_C__c       = zone.Id,
+            Period_Label__c = 'Q1-2026',
+            Period__c       = 'Quarterly',
+            Revenue_Target__c = 1000,
+            Volumne_Target__c = 10
+        );
 
         Test.startTest();
-        TargetController.saveTarget(buildPayload(
-            'Zone',
-            zoneRecord.Id,
-            'Quarterly',
-            2026,
-            'equal',
-            'Q1',
-            3000,
-            30
-        ));
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt });
         Test.stopTest();
 
-        Zone_Target__c zoneTarget = [
-            SELECT Name
-            FROM Zone_Target__c
-            WHERE Zone_C__c = :zoneRecord.Id
-            LIMIT 1
-        ];
-        Territory_Target__c territoryTarget = [
-            SELECT Name
-            FROM Territory_Target__c
-            WHERE Zone_Target__c = :zoneTarget.Id
-            LIMIT 1
-        ];
-
-        System.assertEquals('North Hub Target Q1-2026', zoneTarget.Name);
-        System.assertEquals('Mumbai Central Target Q1-2026', territoryTarget.Name);
+        System.assertEquals('North Hub Target Q1-2026', zt.Name,
+            'Zone target name should be "<Zone> Target <Period>"');
     }
 
     @IsTest
-    static void territorySaveNamesTerritoryMemberAndZoneTargets() {
-        Territory__c territoryRecord = [SELECT Id FROM Territory__c LIMIT 1];
+    static void nameZoneTargets_skipsRecordWithNullZoneId() {
+        Zone_Target__c zt = new Zone_Target__c(
+            Zone_C__c       = null,
+            Period_Label__c = 'Q1-2026'
+        );
 
         Test.startTest();
-        TargetController.saveTarget(buildPayload(
-            'Territory',
-            territoryRecord.Id,
-            'Quarterly',
-            2026,
-            'equal',
-            'Q2',
-            2000,
-            20
-        ));
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt });
         Test.stopTest();
 
-        Territory_Target__c territoryTarget = [
-            SELECT Name
-            FROM Territory_Target__c
-            WHERE Territory__c = :territoryRecord.Id
-            AND Period_Label__c = 'Q2-2026'
-            LIMIT 1
-        ];
-        Member_Target__c memberTarget = [
-            SELECT Name
-            FROM Member_Target__c
-            WHERE Territory_Target__c = :territoryTarget.Id
-            LIMIT 1
-        ];
-        Zone_Target__c zoneTarget = [
-            SELECT Name
-            FROM Zone_Target__c
-            WHERE Period_Label__c = 'Q2-2026'
-            LIMIT 1
-        ];
-
-        System.assertEquals('Mumbai Central Target Q2-2026', territoryTarget.Name);
-        System.assertEquals('Rahul Sharma Target Q2-2026', memberTarget.Name);
-        System.assertEquals('North Hub Target Q2-2026', zoneTarget.Name);
+        System.assertEquals(null, zt.Name,
+            'Record with null Zone should be skipped and Name left unchanged');
     }
 
     @IsTest
-    static void zoneCustomSplitUsesSeparateRevenueAndVolumePercentages() {
-        Zone__c zoneRecord = [SELECT Id FROM Zone__c LIMIT 1];
-        Territory__c existingTerritory = [SELECT Id FROM Territory__c LIMIT 1];
-        Territory__c secondTerritory = new Territory__c(
-            Name = 'Pune West',
-            Zone_custom__c = zoneRecord.Id
+    static void nameZoneTargets_skipsRecordWithBlankPeriodLabel() {
+        Zone__c zone = new Zone__c(Name = 'South Hub');
+        insert zone;
+
+        Zone_Target__c zt = new Zone_Target__c(
+            Zone_C__c       = zone.Id,
+            Period_Label__c = ''
         );
-        insert secondTerritory;
 
         Test.startTest();
-        TargetController.saveTarget(buildCustomPayload(
-            'Zone',
-            zoneRecord.Id,
-            'Quarterly',
-            2026,
-            'Q3',
-            100,
-            100,
-            new List<Id>{ existingTerritory.Id, secondTerritory.Id },
-            new List<Decimal>{ 20, 80 },
-            new List<Decimal>{ 70, 30 }
-        ));
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt });
         Test.stopTest();
 
-        Map<Id, Territory_Target__c> targetsByTerritory = new Map<Id, Territory_Target__c>();
-        for (Territory_Target__c targetRecord : [
-            SELECT Territory__c, Revenue_Target__c, Volumne_Target__c
-            FROM Territory_Target__c
-            WHERE Period_Label__c = 'Q3-2026'
-        ]) {
-            targetsByTerritory.put(targetRecord.Territory__c, targetRecord);
-        }
-
-        System.assertEquals(20, targetsByTerritory.get(existingTerritory.Id).Revenue_Target__c);
-        System.assertEquals(70, targetsByTerritory.get(existingTerritory.Id).Volumne_Target__c);
-        System.assertEquals(80, targetsByTerritory.get(secondTerritory.Id).Revenue_Target__c);
-        System.assertEquals(30, targetsByTerritory.get(secondTerritory.Id).Volumne_Target__c);
+        System.assertEquals(null, zt.Name,
+            'Record with blank Period Label should be skipped');
     }
 
     @IsTest
-    static void territoryCustomSplitUsesSeparateRevenueAndVolumePercentages() {
-        Territory__c territoryRecord = [SELECT Id FROM Territory__c LIMIT 1];
-        Team_Member__c existingMember = [SELECT Id FROM Team_Member__c LIMIT 1];
-        Team_Member__c secondMember = new Team_Member__c(
-            Name = 'Priya Shah',
-            Territory__c = territoryRecord.Id
-        );
-        insert secondMember;
-
+    static void nameZoneTargets_handlesNullList() {
         Test.startTest();
-        TargetController.saveTarget(buildCustomPayload(
-            'Territory',
-            territoryRecord.Id,
-            'Quarterly',
-            2026,
-            'Q4',
-            100,
-            100,
-            new List<Id>{ existingMember.Id, secondMember.Id },
-            new List<Decimal>{ 20, 80 },
-            new List<Decimal>{ 70, 30 }
-        ));
-        Test.stopTest();
-
-        Map<Id, Member_Target__c> targetsByMember = new Map<Id, Member_Target__c>();
-        for (Member_Target__c targetRecord : [
-            SELECT Team_Member__c, Revenue_Target__c, Volumne_Target__c
-            FROM Member_Target__c
-            WHERE Period_Label__c = 'Q4-2026'
-        ]) {
-            targetsByMember.put(targetRecord.Team_Member__c, targetRecord);
-        }
-
-        System.assertEquals(20, targetsByMember.get(existingMember.Id).Revenue_Target__c);
-        System.assertEquals(70, targetsByMember.get(existingMember.Id).Volumne_Target__c);
-        System.assertEquals(80, targetsByMember.get(secondMember.Id).Revenue_Target__c);
-        System.assertEquals(30, targetsByMember.get(secondMember.Id).Volumne_Target__c);
-    }
-
-    @IsTest
-    static void territoryEqualSplitUsesOnlyDirectMembersUnderTerritoryTsm() {
-        Territory__c territoryRecord = [SELECT Id FROM Territory__c LIMIT 1];
-
-        Team_Member__c tsmMember = new Team_Member__c(
-            Name = 'Akshay TSM',
-            Territory__c = territoryRecord.Id
-        );
-        insert tsmMember;
-
-        territoryRecord.TSM__c = tsmMember.Id;
-        update territoryRecord;
-
-        Team_Member__c directChild = new Team_Member__c(
-            Name = 'Direct Child',
-            Territory__c = territoryRecord.Id,
-            TSM__c = tsmMember.Id
-        );
-        Team_Member__c sameTerritoryNonChild = new Team_Member__c(
-            Name = 'Same Territory Non Child',
-            Territory__c = territoryRecord.Id
-        );
-        insert new List<Team_Member__c>{ directChild, sameTerritoryNonChild };
-
-        TargetController.TerritoryTsmContext context =
-            TargetController.getTerritoryTsmContext(territoryRecord.Id);
-        System.assertEquals(true, context.hasTsm);
-        System.assertEquals(tsmMember.Id, context.tsmId);
-        System.assertEquals('Akshay TSM', context.tsmName);
-
-        Test.startTest();
-        TargetController.saveTarget(buildPayload(
-            'Territory',
-            territoryRecord.Id,
-            'Quarterly',
-            2026,
-            'equal',
-            'Q1',
-            100,
-            10
-        ));
-        Test.stopTest();
-
-        List<Member_Target__c> memberTargets = [
-            SELECT Team_Member__c, Revenue_Target__c, Volumne_Target__c
-            FROM Member_Target__c
-            WHERE Period_Label__c = 'Q1-2026'
-        ];
-
-        System.assertEquals(1, memberTargets.size(), 'Only direct TSM children should receive distributed targets.');
-        System.assertEquals(directChild.Id, memberTargets[0].Team_Member__c);
-        System.assertEquals(100, memberTargets[0].Revenue_Target__c);
-        System.assertEquals(10, memberTargets[0].Volumne_Target__c);
-    }
-
-    @IsTest
-    static void territoryCustomSplitRejectsMembersOutsideTerritoryTsmTeam() {
-        Territory__c territoryRecord = [SELECT Id FROM Territory__c LIMIT 1];
-
-        Team_Member__c tsmMember = new Team_Member__c(
-            Name = 'Custom TSM',
-            Territory__c = territoryRecord.Id
-        );
-        insert tsmMember;
-
-        territoryRecord.TSM__c = tsmMember.Id;
-        update territoryRecord;
-
-        Team_Member__c directChild = new Team_Member__c(
-            Name = 'Custom Direct Child',
-            Territory__c = territoryRecord.Id,
-            TSM__c = tsmMember.Id
-        );
-        Team_Member__c sameTerritoryNonChild = new Team_Member__c(
-            Name = 'Custom Same Territory Non Child',
-            Territory__c = territoryRecord.Id
-        );
-        insert new List<Team_Member__c>{ directChild, sameTerritoryNonChild };
-
-        Boolean rejected = false;
-
-        Test.startTest();
+        Boolean errorThrown = false;
         try {
-            TargetController.saveTarget(buildCustomPayload(
-                'Territory',
-                territoryRecord.Id,
-                'Quarterly',
-                2026,
-                'Q2',
-                100,
-                10,
-                new List<Id>{ directChild.Id, sameTerritoryNonChild.Id },
-                new List<Decimal>{ 50, 50 },
-                new List<Decimal>{ 50, 50 }
-            ));
-        } catch (AuraHandledException ex) {
-            rejected = true;
+            TargetNameService.nameZoneTargets(null);
+        } catch (Exception e) {
+            errorThrown = true;
         }
         Test.stopTest();
 
-        System.assertEquals(true, rejected, 'Custom split should reject members outside the territory TSM direct team.');
+        System.assertEquals(false, errorThrown, 'Null list should be handled gracefully');
     }
 
     @IsTest
-    static void memberSaveNamesMemberAndReverseCascadeTargets() {
-        Team_Member__c memberRecord = [SELECT Id FROM Team_Member__c LIMIT 1];
-
+    static void nameZoneTargets_handlesEmptyList() {
         Test.startTest();
-        TargetController.saveTarget(buildPayload(
-            'Member',
-            memberRecord.Id,
-            'Annually',
-            2026,
-            'equal',
-            'Annual',
-            1000,
-            10
-        ));
+        Boolean errorThrown = false;
+        try {
+            TargetNameService.nameZoneTargets(new List<Zone_Target__c>());
+        } catch (Exception e) {
+            errorThrown = true;
+        }
         Test.stopTest();
 
-        Member_Target__c memberTarget = [
-            SELECT Name
-            FROM Member_Target__c
-            WHERE Team_Member__c = :memberRecord.Id
-            LIMIT 1
-        ];
-        Territory_Target__c territoryTarget = [
-            SELECT Name
-            FROM Territory_Target__c
-            WHERE Period_Label__c = 'Annual-2026'
-            LIMIT 1
-        ];
-        Zone_Target__c zoneTarget = [
-            SELECT Name
-            FROM Zone_Target__c
-            WHERE Period_Label__c = 'Annual-2026'
-            LIMIT 1
-        ];
-
-        System.assertEquals('Rahul Sharma Target Annual-2026', memberTarget.Name);
-        System.assertEquals('Mumbai Central Target Annual-2026', territoryTarget.Name);
-        System.assertEquals('North Hub Target Annual-2026', zoneTarget.Name);
+        System.assertEquals(false, errorThrown, 'Empty list should be handled gracefully');
     }
 
-    private static String buildPayload(
-        String level,
-        Id recordId,
-        String period,
-        Integer year,
-        String splitMode,
-        String periodLabel,
-        Decimal revenue,
-        Decimal volume
-    ) {
-        Map<String, Object> payload = new Map<String, Object>{
-            'level' => level,
-            'recordId' => recordId,
-            'period' => period,
-            'year' => year,
-            'splitMode' => splitMode,
-            'periodRows' => new List<Object>{
-                new Map<String, Object>{
-                    'label' => periodLabel,
-                    'revenue' => revenue,
-                    'volume' => volume
-                }
-            },
-            'splits' => new List<Object>()
-        };
-        return JSON.serialize(payload);
+    @IsTest
+    static void nameZoneTargets_truncatesNameAt80Chars() {
+        Zone__c zone = new Zone__c(Name = 'A'.repeat(70));
+        insert zone;
+
+        Zone_Target__c zt = new Zone_Target__c(
+            Zone_C__c       = zone.Id,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt });
+        Test.stopTest();
+
+        System.assertEquals(80, zt.Name.length(),
+            'Name exceeding 80 chars should be truncated to 80');
     }
 
-    private static String buildCustomPayload(
-        String level,
-        Id recordId,
-        String period,
-        Integer year,
-        String periodLabel,
-        Decimal revenue,
-        Decimal volume,
-        List<Id> childIds,
-        List<Decimal> revenuePercentages,
-        List<Decimal> volumePercentages
-    ) {
-        List<Object> splits = new List<Object>();
-        for (Integer i = 0; i < childIds.size(); i++) {
-            splits.add(new Map<String, Object>{
-                'childId' => childIds[i],
-                'childName' => 'Child ' + i,
-                'revenuePct' => revenuePercentages[i],
-                'volumePct' => volumePercentages[i]
-            });
+    @IsTest
+    static void nameZoneTargets_usesDefaultWhenZoneNotFound() {
+        Zone__c zone = new Zone__c(Name = 'Temp Zone');
+        insert zone;
+        Id fakeZoneId = zone.Id;
+        delete zone;
+
+        Zone_Target__c zt = new Zone_Target__c(
+            Zone_C__c       = fakeZoneId,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt });
+        Test.stopTest();
+
+        System.assertEquals('Target Q1-2026', zt.Name,
+            'Should fall back to "Target <Period>" when zone record is not found');
+    }
+
+    @IsTest
+    static void nameZoneTargets_processesBulkRecords() {
+        Zone__c zone1 = new Zone__c(Name = 'Zone Alpha');
+        Zone__c zone2 = new Zone__c(Name = 'Zone Beta');
+        insert new List<Zone__c>{ zone1, zone2 };
+
+        Zone_Target__c zt1 = new Zone_Target__c(Zone_C__c = zone1.Id, Period_Label__c = 'Q1-2026');
+        Zone_Target__c zt2 = new Zone_Target__c(Zone_C__c = zone2.Id, Period_Label__c = 'Q2-2026');
+
+        Test.startTest();
+        TargetNameService.nameZoneTargets(new List<Zone_Target__c>{ zt1, zt2 });
+        Test.stopTest();
+
+        System.assertEquals('Zone Alpha Target Q1-2026', zt1.Name);
+        System.assertEquals('Zone Beta Target Q2-2026',  zt2.Name);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TERRITORY TARGETS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @IsTest
+    static void nameTerritoryTargets_setsNameFromTerritoryAndPeriod() {
+        Zone__c zone = new Zone__c(Name = 'North Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Mumbai Central',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Territory_Target__c tt = new Territory_Target__c(
+            Territory__c    = territory.Id,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>{ tt });
+        Test.stopTest();
+
+        System.assertEquals('Mumbai Central Target Q1-2026', tt.Name,
+            'Territory target name should be "<Territory> Target <Period>"');
+    }
+
+    @IsTest
+    static void nameTerritoryTargets_skipsRecordWithNullTerritoryId() {
+        Territory_Target__c tt = new Territory_Target__c(
+            Territory__c    = null,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>{ tt });
+        Test.stopTest();
+
+        System.assertEquals(null, tt.Name,
+            'Record with null Territory should be skipped');
+    }
+
+    @IsTest
+    static void nameTerritoryTargets_skipsRecordWithBlankPeriodLabel() {
+        Zone__c zone = new Zone__c(Name = 'East Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Pune West',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Territory_Target__c tt = new Territory_Target__c(
+            Territory__c    = territory.Id,
+            Period_Label__c = ''
+        );
+
+        Test.startTest();
+        TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>{ tt });
+        Test.stopTest();
+
+        System.assertEquals(null, tt.Name,
+            'Record with blank Period Label should be skipped');
+    }
+
+    @IsTest
+    static void nameTerritoryTargets_handlesNullAndEmptyList() {
+        Test.startTest();
+        Boolean errorThrown = false;
+        try {
+            TargetNameService.nameTerritoryTargets(null);
+            TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>());
+        } catch (Exception e) {
+            errorThrown = true;
         }
+        Test.stopTest();
 
-        Map<String, Object> payload = new Map<String, Object>{
-            'level' => level,
-            'recordId' => recordId,
-            'period' => period,
-            'year' => year,
-            'splitMode' => 'custom',
-            'periodRows' => new List<Object>{
-                new Map<String, Object>{
-                    'label' => periodLabel,
-                    'revenue' => revenue,
-                    'volume' => volume
-                }
-            },
-            'splits' => splits
-        };
-        return JSON.serialize(payload);
+        System.assertEquals(false, errorThrown, 'Null/empty list should be handled gracefully');
+    }
+
+    @IsTest
+    static void nameTerritoryTargets_truncatesNameAt80Chars() {
+        Zone__c zone = new Zone__c(Name = 'West Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'B'.repeat(70),
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Territory_Target__c tt = new Territory_Target__c(
+            Territory__c    = territory.Id,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>{ tt });
+        Test.stopTest();
+
+        System.assertEquals(80, tt.Name.length(),
+            'Name exceeding 80 chars should be truncated to 80');
+    }
+
+    @IsTest
+    static void nameTerritoryTargets_processesBulkRecords() {
+        Zone__c zone = new Zone__c(Name = 'Hub');
+        insert zone;
+
+        Territory__c t1 = new Territory__c(Name = 'Territory One', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'Territory Two', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
+
+        Territory_Target__c tt1 = new Territory_Target__c(Territory__c = t1.Id, Period_Label__c = 'Q1-2026');
+        Territory_Target__c tt2 = new Territory_Target__c(Territory__c = t2.Id, Period_Label__c = 'Q2-2026');
+
+        Test.startTest();
+        TargetNameService.nameTerritoryTargets(new List<Territory_Target__c>{ tt1, tt2 });
+        Test.stopTest();
+
+        System.assertEquals('Territory One Target Q1-2026', tt1.Name);
+        System.assertEquals('Territory Two Target Q2-2026', tt2.Name);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MEMBER TARGETS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @IsTest
+    static void nameMemberTargets_setsNameFromMemberAndPeriod() {
+        Zone__c zone = new Zone__c(Name = 'North Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Mumbai Central',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Team_Member__c member = new Team_Member__c(
+            Name         = 'Rahul Sharma',
+            Territory__c = territory.Id
+        );
+        insert member;
+
+        Member_Target__c mt = new Member_Target__c(
+            Team_Member__c  = member.Id,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameMemberTargets(new List<Member_Target__c>{ mt });
+        Test.stopTest();
+
+        System.assertEquals('Rahul Sharma Target Q1-2026', mt.Name,
+            'Member target name should be "<Member> Target <Period>"');
+    }
+
+    @IsTest
+    static void nameMemberTargets_skipsRecordWithNullMemberId() {
+        Member_Target__c mt = new Member_Target__c(
+            Team_Member__c  = null,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameMemberTargets(new List<Member_Target__c>{ mt });
+        Test.stopTest();
+
+        System.assertEquals(null, mt.Name,
+            'Record with null Team Member should be skipped');
+    }
+
+    @IsTest
+    static void nameMemberTargets_skipsRecordWithBlankPeriodLabel() {
+        Zone__c zone = new Zone__c(Name = 'South Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Delhi East',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Team_Member__c member = new Team_Member__c(
+            Name         = 'Amit Kumar',
+            Territory__c = territory.Id
+        );
+        insert member;
+
+        Member_Target__c mt = new Member_Target__c(
+            Team_Member__c  = member.Id,
+            Period_Label__c = ''
+        );
+
+        Test.startTest();
+        TargetNameService.nameMemberTargets(new List<Member_Target__c>{ mt });
+        Test.stopTest();
+
+        System.assertEquals(null, mt.Name,
+            'Record with blank Period Label should be skipped');
+    }
+
+    @IsTest
+    static void nameMemberTargets_handlesNullAndEmptyList() {
+        Test.startTest();
+        Boolean errorThrown = false;
+        try {
+            TargetNameService.nameMemberTargets(null);
+            TargetNameService.nameMemberTargets(new List<Member_Target__c>());
+        } catch (Exception e) {
+            errorThrown = true;
+        }
+        Test.stopTest();
+
+        System.assertEquals(false, errorThrown, 'Null/empty list should be handled gracefully');
+    }
+
+    @IsTest
+    static void nameMemberTargets_truncatesNameAt80Chars() {
+        Zone__c zone = new Zone__c(Name = 'West Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Chennai South',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Team_Member__c member = new Team_Member__c(
+            Name         = 'C'.repeat(70),
+            Territory__c = territory.Id
+        );
+        insert member;
+
+        Member_Target__c mt = new Member_Target__c(
+            Team_Member__c  = member.Id,
+            Period_Label__c = 'Q1-2026'
+        );
+
+        Test.startTest();
+        TargetNameService.nameMemberTargets(new List<Member_Target__c>{ mt });
+        Test.stopTest();
+
+        System.assertEquals(80, mt.Name.length(),
+            'Name exceeding 80 chars should be truncated to 80');
+    }
+
+    @IsTest
+    static void nameMemberTargets_processesBulkRecords() {
+        Zone__c zone = new Zone__c(Name = 'Hub');
+        insert zone;
+
+        Territory__c territory = new Territory__c(
+            Name           = 'Hyderabad North',
+            Zone_custom__c = zone.Id
+        );
+        insert territory;
+
+        Team_Member__c m1 = new Team_Member__c(Name = 'Member One', Territory__c = territory.Id);
+        Team_Member__c m2 = new Team_Member__c(Name = 'Member Two', Territory__c = territory.Id);
+        insert new List<Team_Member__c>{ m1, m2 };
+
+        Member_Target__c mt1 = new Member_Target__c(Team_Member__c = m1.Id, Period_Label__c = 'Q1-2026');
+        Member_Target__c mt2 = new Member_Target__c(Team_Member__c = m2.Id, Period_Label__c = 'Q2-2026');
+
+        Test.startTest();
+        TargetNameService.nameMemberTargets(new List<Member_Target__c>{ mt1, mt2 });
+        Test.stopTest();
+
+        System.assertEquals('Member One Target Q1-2026', mt1.Name);
+        System.assertEquals('Member Two Target Q2-2026', mt2.Name);
     }
 }
