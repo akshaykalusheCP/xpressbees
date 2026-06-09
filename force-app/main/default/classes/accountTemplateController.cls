@@ -28,7 +28,7 @@ AND Stage__c IN (
 )
 AND Is_Grandparent__c = FALSE
 AND Is_Grandchild__c = FALSE
-WITH USER_MODE
+
 ORDER BY Name ASC
 LIMIT 2000
             ];
@@ -62,7 +62,7 @@ LIMIT 2000
                        Volumne_Target__c
                 FROM   Member_Target__c
                 WHERE  Team_Member__c = :teamMemberId
-                WITH   USER_MODE
+            
                 ORDER BY Period_Label__c ASC
             ];
         } catch (Exception e) {
@@ -97,7 +97,7 @@ LIMIT 2000
                 FROM   Account_Target__c
                 WHERE  Qualified_Account__c IN :accountIds
                 AND    Period_Label__c       =  :periodLabel
-                WITH   USER_MODE
+               
             ];
         } catch (Exception e) {
             throw new AuraHandledException(
@@ -158,7 +158,7 @@ LIMIT 2000
                 FROM   Account_Target__c
                 WHERE  Qualified_Account__c IN :accountIds
                 AND    Period_Label__c       =  :periodLabel
-                WITH   USER_MODE
+               
             ]) {
                 existingMap.put(existing.Qualified_Account__c, existing.Id);
             }
@@ -193,7 +193,7 @@ LIMIT 2000
             }
 
             if (!toUpsert.isEmpty()) {
-                upsert as user toUpsert;
+                upsert toUpsert;
             }
 
         } catch (Exception e) {

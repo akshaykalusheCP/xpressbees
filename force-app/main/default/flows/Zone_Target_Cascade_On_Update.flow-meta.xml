@@ -1,11 +1,72 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionCalls>
+        <name>Cascade_Zone_Down</name>
+        <label>Cascade Zone Down</label>
+        <locationX>50</locationX>
+        <locationY>200</locationY>
+        <actionName>ZoneTargetCascadeInvocable</actionName>
+        <actionType>apex</actionType>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>recordId</name>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>newRevenue</name>
+            <value>
+                <elementReference>$Record.AOP_Revenue_Target_in_Lacs__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>oldRevenue</name>
+            <value>
+                <elementReference>$Record__Prior.AOP_Revenue_Target_in_Lacs__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>newVolume</name>
+            <value>
+                <elementReference>$Record.AOP_Volume_Target_Tons__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>oldVolume</name>
+            <value>
+                <elementReference>$Record__Prior.AOP_Volume_Target_Tons__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>splitMode</name>
+            <value>
+                <elementReference>$Record.Split_Mode__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>period</name>
+            <value>
+                <elementReference>$Record.Period__c</elementReference>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>periodLabel</name>
+            <value>
+                <elementReference>$Record.Period_Label__c</elementReference>
+            </value>
+        </inputParameters>
+        <nameSegment>ZoneTargetCascadeInvocable</nameSegment>
+    </actionCalls>
     <apiVersion>62.0</apiVersion>
+    <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
     <description>When a Zone Target AOP field is updated, cascades the change down to Territory and Member targets.</description>
     <label>Zone Target Cascade On Update</label>
     <processMetadataValues>
         <name>BuilderType</name>
-        <value><stringValue>LightningFlowBuilder</stringValue></value>
+        <value>
+            <stringValue>LightningFlowBuilder</stringValue>
+        </value>
     </processMetadataValues>
     <processType>AutoLaunchedFlow</processType>
     <start>
@@ -14,60 +75,24 @@
         <connector>
             <targetReference>Cascade_Zone_Down</targetReference>
         </connector>
-        <filterLogic>OR</filterLogic>
+        <filterLogic>or</filterLogic>
         <filters>
             <field>AOP_Revenue_Target_in_Lacs__c</field>
             <operator>IsChanged</operator>
-            <value><booleanValue>true</booleanValue></value>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
         </filters>
         <filters>
             <field>AOP_Volume_Target_Tons__c</field>
             <operator>IsChanged</operator>
-            <value><booleanValue>true</booleanValue></value>
+            <value>
+                <booleanValue>true</booleanValue>
+            </value>
         </filters>
         <object>Zone_Target__c</object>
         <recordTriggerType>Update</recordTriggerType>
         <triggerType>RecordAfterSave</triggerType>
     </start>
-    <actionCalls>
-        <name>Cascade_Zone_Down</name>
-        <label>Cascade Zone Down</label>
-        <locationX>50</locationX>
-        <locationY>200</locationY>
-        <actionName>ZoneTargetCascadeInvocable</actionName>
-        <actionType>apex</actionType>
-        <inputParameters>
-            <name>recordId</name>
-            <value><elementReference>$Record.Id</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>newRevenue</name>
-            <value><elementReference>$Record.AOP_Revenue_Target_in_Lacs__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>oldRevenue</name>
-            <value><elementReference>$Record__Prior.AOP_Revenue_Target_in_Lacs__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>newVolume</name>
-            <value><elementReference>$Record.AOP_Volume_Target_Tons__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>oldVolume</name>
-            <value><elementReference>$Record__Prior.AOP_Volume_Target_Tons__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>splitMode</name>
-            <value><elementReference>$Record.Split_Mode__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>period</name>
-            <value><elementReference>$Record.Period__c</elementReference></value>
-        </inputParameters>
-        <inputParameters>
-            <name>periodLabel</name>
-            <value><elementReference>$Record.Period_Label__c</elementReference></value>
-        </inputParameters>
-    </actionCalls>
     <status>Active</status>
 </Flow>
