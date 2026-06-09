@@ -1,11 +1,9 @@
 <template>
     <lightning-card icon-name="standard:target">
         <span slot="title">
-    <template if:true={distMode}>Distribute Targets to Members</template>
-    <template if:true={zoneRecordMode}>Set Zone Target</template>
-    <template if:false={distMode}>
-        <template if:false={zoneRecordMode}>Set Target</template>
-    </template>
+    <template if:true={isTerritoryDist}>Distribute Targets to Members</template>
+    <template if:true={zoneRecordMode}>Zone Target Management</template>
+    <template if:false={showDistributionSection}>Set Target</template>
 </span>
 
         <!-- Spinner overlay -->
@@ -18,185 +16,8 @@
         <div class="page-wrap slds-p-around_medium">
 
             <!-- ══════════════════════════════════════════════════════════════
-                 DISTRIBUTION MODE
-                 Opened from Territory record page via recordId
-                 ══════════════════════════════════════════════════════════════ -->
-            <template if:true={distMode}>
-
-                <!-- Loading -->
-                <template if:true={distLoading}>
-                    <div class="loading-box">
-                        <lightning-spinner alternative-text="Loading..." size="small"></lightning-spinner>
-                    </div>
-                </template>
-
-                <template if:false={distLoading}>
-
-                    <!-- Context banner -->
-                    <div class="context-banner slds-m-bottom_medium">
-                        <lightning-icon icon-name="utility:location" size="x-small" class="slds-m-right_x-small">
-                        </lightning-icon>
-                        <span>Distributing targets for territory: <strong>{distTerritoryName}</strong></span>
-                    </div>
-
-                    <template if:true={distHasTsm}>
-                        <div class="context-banner tsm-banner slds-m-bottom_medium">
-                            <lightning-icon icon-name="utility:groups" size="x-small" class="slds-m-right_x-small">
-                            </lightning-icon>
-                            <span>Setting target for <strong>{distTsmName}</strong>'s team</span>
-                        </div>
-                    </template>
-
-                    <!-- No targets found -->
-                    <template if:false={distTargetRowsExist}>
-                        <div class="warn-box">
-                            No targets have been set for this territory yet. A Zone Manager must set targets first.
-                        </div>
-                    </template>
-
-                    <template if:true={distTargetRowsExist}>
-
-                        <!-- STEP 1: Select which periods to distribute -->
-                        <div class="card-section slds-m-bottom_medium">
-                            <div class="section-header">
-                                <span class="section-badge">1</span>
-                                <h2 class="section-title">Select Periods to Distribute</h2>
-                                <div class="slds-col_bump-left dist-actions">
-                                    <lightning-button label="Select All" variant="base" onclick={handleSelectAllDist}>
-                                    </lightning-button>
-                                    <lightning-button label="Clear" variant="base" onclick={handleClearDistSelection}>
-                                    </lightning-button>
-                                </div>
-                            </div>
-
-                            <table class="tm-table">
-                                <thead>
-                                    <tr>
-                                        <th class="col-check"></th>
-                                        <th>Period</th>
-                                        <th class="col-num">AOP Rev</th>
-                                        <th class="col-num">Actual Rev</th>
-                                        <th class="col-num">Rev Diff</th>
-                                        <th class="col-num">AOP Vol</th>
-                                        <th class="col-num">Actual Vol</th>
-                                        <th class="col-num">Vol Diff</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template for:each={distTargetRowsDisplay} for:item="row">
-                                        <tr key={row.Id} class={row.rowClass} data-label={row.Period_Label__c}
-                                            onclick={handleDistRowSelect}>
-                                            <td class="col-check">
-                                                <span class="check-icon">
-                                                    <template if:true={row.isSelected}>✓</template>
-                                                </span>
-                                            </td>
-                                            <td><span class="period-pill">{row.Period_Label__c}</span></td>
-                                            <td class="num-cell muted-num">{row.aopRevenue}</td>
-                                            <td class="num-cell desired-num">{row.desiredRevenue}</td>
-                                            <td class={row.revenueVarianceClass}>{row.revenueVariance}</td>
-                                            <td class="num-cell muted-num">{row.aopVolume}</td>
-                                            <td class="num-cell desired-num">{row.desiredVolume}</td>
-                                            <td class={row.volumeVarianceClass}>{row.volumeVariance}</td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-
-                            <!-- Selection summary -->
-                            <template if:true={distHasSelection}>
-                                <div class="selection-summary slds-m-top_small">
-                                    <span>Selected total →</span>
-                                    <strong>Revenue: {distSelectedRevenue}</strong>
-                                    <span>·</span>
-                                    <strong>Volume: {distSelectedVolume}</strong>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- STEP 2: Split mode + member allocation -->
-                        <template if:true={distHasSelection}>
-                            <div class="card-section">
-                                <div
-                                    class="section-header slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
-                                    <div class="slds-grid slds-grid_vertical-align-center" style="gap:10px">
-                                        <span class="section-badge">2</span>
-                                        <h2 class="section-title">Distribute to Members</h2>
-                                    </div>
-                                    <lightning-radio-group label="" name="splitMode" type="button"
-                                        value={form.splitMode} options={splitOptions} onchange={handleSplitModeChange}>
-                                    </lightning-radio-group>
-                                </div>
-
-                                <!-- Equal split info -->
-                                <template if:false={isCustomSplit}>
-	                                    <div class="info-box slds-m-top_small">
-	                                        <lightning-icon icon-name="utility:info" size="x-small"
-	                                            class="slds-m-right_x-small"></lightning-icon>
-	                                        Actual revenue and volume will be split equally across all {members.length} members.
-	                                    </div>
-	                                </template>
-
-                                <!-- Custom split -->
-                                <template if:true={isCustomSplit}>
-                                    <div class="totals-row slds-m-top_small slds-m-bottom_small">
-	                                        <span class="total-label">Desired to allocate:</span>
-                                        <span class="total-value">Rev <strong>{distSelectedRevenue}</strong></span>
-                                        <span class="total-sep">·</span>
-                                        <span class="total-value">Vol <strong>{distSelectedVolume}</strong></span>
-                                        <span class="total-sep">|</span>
-                                        <span class={splitRevenueRemainingClass}>{splitRevenueRemainingLabel}</span>
-                                        <span class="total-sep">·</span>
-                                        <span class={splitVolumeRemainingClass}>{splitVolumeRemainingLabel}</span>
-                                    </div>
-
-                                    <table class="tm-table">
-                                        <thead>
-                                            <tr>
-                                                <th>Member</th>
-                                                <th class="col-num">Revenue</th>
-                                                <th class="col-num">Volume</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <template for:each={splitRows} for:item="row">
-                                                <tr key={row.childId}>
-                                                    <td><span class="child-name">{row.childName}</span></td>
-                                                    <td>
-                                                        <lightning-input type="number" label="Revenue"
-                                                            variant="label-hidden" value={row.revenue} min="0"
-                                                            step="0.01" formatter="decimal" data-id={row.childId}
-                                                            data-field="revenue" onchange={handleSplitRowChange}>
-                                                        </lightning-input>
-                                                    </td>
-                                                    <td>
-                                                        <lightning-input type="number" label="Volume"
-                                                            variant="label-hidden" value={row.volume} min="0" step="1"
-                                                            data-id={row.childId} data-field="volume"
-                                                            onchange={handleSplitRowChange}>
-                                                        </lightning-input>
-                                                    </td>
-                                                </tr>
-                                            </template>
-                                        </tbody>
-                                    </table>
-                                </template>
-
-                                <div class="slds-m-top_medium slds-text-align_right">
-                                    <lightning-button label="Distribute to Members" variant="brand"
-                                        icon-name="utility:forward" disabled={distSaveDisabled}
-                                        onclick={handleDistSave}>
-                                    </lightning-button>
-                                </div>
-                            </div>
-                        </template>
-
-                    </template>
-                </template>
-            </template>
-
-            <!-- ══════════════════════════════════════════════════════════════
-                 STANDARD MODE  (no recordId)
+                 STANDARD MODE  (AOP entry form)
+                 Shown standalone and on zone record page
                  ══════════════════════════════════════════════════════════════ -->
             <template if:false={distMode}>
 
@@ -456,6 +277,232 @@
                 </template>
 
             </template><!-- /standard mode -->
+
+            <!-- ══════════════════════════════════════════════════════════════
+                 DISTRIBUTION SECTION
+                 Shown on zone record page (below AOP form) and territory page
+                 ══════════════════════════════════════════════════════════════ -->
+            <template if:true={showDistributionSection}>
+
+                <!-- Divider shown only on zone record page (both sections visible) -->
+                <template if:true={zoneRecordMode}>
+                    <div class="section-divider slds-m-top_large slds-m-bottom_medium">
+                        <hr />
+                        <span class="divider-label">Step 2 — Distribute Actual Targets to Territories</span>
+                    </div>
+                </template>
+
+                <!-- Loading -->
+                <template if:true={distLoading}>
+                    <div class="loading-box">
+                        <lightning-spinner alternative-text="Loading..." size="small"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={distLoading}>
+
+                    <!-- Context banner -->
+                    <div class="context-banner slds-m-bottom_medium">
+                        <lightning-icon icon-name="utility:location" size="x-small" class="slds-m-right_x-small">
+                        </lightning-icon>
+                        <template if:true={isZoneDist}>
+                            <span>Distributing targets for zone: <strong>{zoneName}</strong></span>
+                        </template>
+                        <template if:true={isTerritoryDist}>
+                            <span>Distributing targets for territory: <strong>{distTerritoryName}</strong></span>
+                        </template>
+                    </div>
+
+                    <template if:true={isTerritoryDist}>
+                        <template if:true={distHasTsm}>
+                            <div class="context-banner tsm-banner slds-m-bottom_medium">
+                                <lightning-icon icon-name="utility:groups" size="x-small" class="slds-m-right_x-small">
+                                </lightning-icon>
+                                <span>Setting target for <strong>{distTsmName}</strong>'s team</span>
+                            </div>
+                        </template>
+                    </template>
+
+                    <!-- No targets found -->
+                    <template if:false={distTargetRowsExist}>
+                        <div class="warn-box">
+                            <template if:true={isZoneDist}>
+                                No AOP targets have been set for this zone yet. Set AOP targets above first.
+                            </template>
+                            <template if:true={isTerritoryDist}>
+                                No targets have been set for this territory yet. A Zone Manager must set targets first.
+                            </template>
+                        </div>
+                    </template>
+
+                    <template if:true={distTargetRowsExist}>
+
+                        <!-- Select periods to distribute -->
+                        <div class="card-section slds-m-bottom_medium">
+                            <div class="section-header">
+                                <span class="section-badge">1</span>
+                                <h2 class="section-title">Select Periods to Distribute</h2>
+                                <div class="slds-col_bump-left dist-actions">
+                                    <lightning-button label="Select All" variant="base" onclick={handleSelectAllDist}>
+                                    </lightning-button>
+                                    <lightning-button label="Clear" variant="base" onclick={handleClearDistSelection}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+
+                            <table class="tm-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-check"></th>
+                                        <th>Period</th>
+                                        <th class="col-num">AOP Rev</th>
+                                        <th class="col-num">Actual Rev</th>
+                                        <th class="col-num">Rev Diff</th>
+                                        <th class="col-num">AOP Vol</th>
+                                        <th class="col-num">Actual Vol</th>
+                                        <th class="col-num">Vol Diff</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={distTargetRowsDisplay} for:item="row">
+                                        <tr key={row.Id} class={row.rowClass} data-label={row.Period_Label__c}
+                                            onclick={handleDistRowSelect}>
+                                            <td class="col-check">
+                                                <span class="check-icon">
+                                                    <template if:true={row.isSelected}>✓</template>
+                                                </span>
+                                            </td>
+                                            <td><span class="period-pill">{row.Period_Label__c}</span></td>
+                                            <td class="num-cell muted-num">{row.aopRevenue}</td>
+                                            <!-- Actual Rev: editable for zone, read-only for territory -->
+                                            <template if:true={isZoneDist}>
+                                                <td onclick={handleInputClick}>
+                                                    <lightning-input type="number" label="Actual Rev"
+                                                        variant="label-hidden" value={row.desiredRevenue}
+                                                        min="0" step="0.01" formatter="decimal"
+                                                        data-label={row.Period_Label__c}
+                                                        data-field="Revenue_Target__c"
+                                                        onchange={handleDistActualChange}>
+                                                    </lightning-input>
+                                                </td>
+                                            </template>
+                                            <template if:true={isTerritoryDist}>
+                                                <td class="num-cell desired-num">{row.desiredRevenue}</td>
+                                            </template>
+                                            <td class={row.revenueVarianceClass}>{row.revenueVariance}</td>
+                                            <td class="num-cell muted-num">{row.aopVolume}</td>
+                                            <!-- Actual Vol: editable for zone, read-only for territory -->
+                                            <template if:true={isZoneDist}>
+                                                <td onclick={handleInputClick}>
+                                                    <lightning-input type="number" label="Actual Vol"
+                                                        variant="label-hidden" value={row.desiredVolume}
+                                                        min="0" step="1"
+                                                        data-label={row.Period_Label__c}
+                                                        data-field="Volumne_Target__c"
+                                                        onchange={handleDistActualChange}>
+                                                    </lightning-input>
+                                                </td>
+                                            </template>
+                                            <template if:true={isTerritoryDist}>
+                                                <td class="num-cell desired-num">{row.desiredVolume}</td>
+                                            </template>
+                                            <td class={row.volumeVarianceClass}>{row.volumeVariance}</td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+
+                            <!-- Selection summary -->
+                            <template if:true={distHasSelection}>
+                                <div class="selection-summary slds-m-top_small">
+                                    <span>Selected total →</span>
+                                    <strong>Revenue: {distSelectedRevenue}</strong>
+                                    <span>·</span>
+                                    <strong>Volume: {distSelectedVolume}</strong>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Split mode + allocation -->
+                        <template if:true={distHasSelection}>
+                            <div class="card-section">
+                                <div class="section-header slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                    <div class="slds-grid slds-grid_vertical-align-center" style="gap:10px">
+                                        <span class="section-badge">2</span>
+                                        <h2 class="section-title">Distribute to {distChildLabel}</h2>
+                                    </div>
+                                    <lightning-radio-group label="" name="distSplitMode" type="button"
+                                        value={distSplitMode} options={splitOptions} onchange={handleDistSplitModeChange}>
+                                    </lightning-radio-group>
+                                </div>
+
+                                <!-- Equal split info -->
+                                <template if:false={isDistCustomSplit}>
+                                    <div class="info-box slds-m-top_small">
+                                        <lightning-icon icon-name="utility:info" size="x-small"
+                                            class="slds-m-right_x-small"></lightning-icon>
+                                        Actual revenue and volume will be split equally across all {distChildCount} {distChildLabel}.
+                                    </div>
+                                </template>
+
+                                <!-- Custom split -->
+                                <template if:true={isDistCustomSplit}>
+                                    <div class="totals-row slds-m-top_small slds-m-bottom_small">
+                                        <span class="total-label">Desired to allocate:</span>
+                                        <span class="total-value">Rev <strong>{distSelectedRevenue}</strong></span>
+                                        <span class="total-sep">·</span>
+                                        <span class="total-value">Vol <strong>{distSelectedVolume}</strong></span>
+                                        <span class="total-sep">|</span>
+                                        <span class={distSplitRevenueRemainingClass}>{distSplitRevenueRemainingLabel}</span>
+                                        <span class="total-sep">·</span>
+                                        <span class={distSplitVolumeRemainingClass}>{distSplitVolumeRemainingLabel}</span>
+                                    </div>
+
+                                    <table class="tm-table">
+                                        <thead>
+                                            <tr>
+                                                <th>{distChildLabel}</th>
+                                                <th class="col-num">Revenue</th>
+                                                <th class="col-num">Volume</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template for:each={distSplitRows} for:item="row">
+                                                <tr key={row.childId}>
+                                                    <td><span class="child-name">{row.childName}</span></td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Revenue"
+                                                            variant="label-hidden" value={row.revenue} min="0"
+                                                            step="0.01" formatter="decimal" data-id={row.childId}
+                                                            data-field="revenue" onchange={handleDistSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Volume"
+                                                            variant="label-hidden" value={row.volume} min="0" step="1"
+                                                            data-id={row.childId} data-field="volume"
+                                                            onchange={handleDistSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </template>
+
+                                <div class="slds-m-top_medium slds-text-align_right">
+                                    <lightning-button label={distButtonLabel} variant="brand"
+                                        icon-name="utility:forward" disabled={distSaveDisabled}
+                                        onclick={handleDistSave}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </template>
+
+                    </template>
+                </template>
+            </template><!-- /distribution section -->
+
         </div><!-- /page-wrap -->
     </lightning-card>
 

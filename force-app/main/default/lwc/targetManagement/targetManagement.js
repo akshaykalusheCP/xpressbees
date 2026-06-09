@@ -6,8 +6,10 @@ import getMembers from '@salesforce/apex/TargetController.getMembers';
 import getChildNodes from '@salesforce/apex/TargetController.getChildNodes';
 import checkDuplicates from '@salesforce/apex/TargetController.checkDuplicates';
 import saveTarget from '@salesforce/apex/TargetController.saveTarget';
-import getTerritoryTargets from '@salesforce/apex/TargetController.getTerritoryTargets';
-import distributeToMembers from '@salesforce/apex/TargetController.distributeToMembers';
+import getZoneTargets       from '@salesforce/apex/TargetController.getZoneTargets';
+import getTerritoryTargets  from '@salesforce/apex/TargetController.getTerritoryTargets';
+import distributeToMembers      from '@salesforce/apex/TargetController.distributeToMembers';
+import distributeToTerritories  from '@salesforce/apex/TargetController.distributeToTerritories';
 import previewReverseImpact from '@salesforce/apex/TargetController.previewReverseImpact';
 import getTerritoryTsmContext from '@salesforce/apex/TargetController.getTerritoryTsmContext';
 import getZoneName from '@salesforce/apex/TargetController.getZoneName';
@@ -41,8 +43,7 @@ export default class TargetManagement extends LightningElement {
             // ── Zone record page ──
             this.zoneRecordMode = true;
             this.distMode = false;
-
-            console.log('This is in zone mode');
+            this.distLevel = 'Zone';
 
             this.form = {
                 ...this.form,
@@ -53,19 +54,9 @@ export default class TargetManagement extends LightningElement {
             this.selectedZoneId = value;
 
             getZoneName({ zoneId: value })
-            .then(result => {
-            this.zoneName = result;
-            });
+                .then(result => { this.zoneName = result; });
 
-            getTerritories({ zoneId: value })
-                .then(data => {
-                    this.territories = data;
-                })
-                .catch(() => {
-                    this.territories = [];
-                });
-
-            this.buildPeriodTiles();
+            this.loadDistributionContext();
 
         }
         else if (value?.startsWith('a09')) {
@@ -137,6 +128,8 @@ export default class TargetManagement extends LightningElement {
     @track distSelectedLabels = [];
     @track distTsmName = '';
     @track zoneRecordMode = false;
+    @track distSplitMode = 'equal';
+    @track distSplitRows = [];
     // ── Spinner ───────────────────────────────────────────────────────────────
     @track saving = false;
 
@@ -180,7 +173,7 @@ export default class TargetManagement extends LightningElement {
     get showTerritoryDropdown() { return ['Territory', 'Member'].includes(this.form.level); }
     get showMemberDropdown() { return this.form.level === 'Member'; }
     get isLeafLevel() { return this.form.level === 'Member'; }
-    get showSplitSection() { return !this.isLeafLevel && this.form.level !== ''; }
+    get showSplitSection() { return !this.isLeafLevel && this.form.level !== '' && !this.zoneRecordMode; }
     get isCustomSplit() { return this.form.splitMode === 'custom'; }
     get isAnnual() { return this.form.period === 'Annually'; }
     get isMonthly() { return this.form.period === 'Monthly'; }
@@ -246,6 +239,40 @@ export default class TargetManagement extends LightningElement {
     get distHasSelection() { return this.distSelectedLabels.length > 0; }
     get distTargetRowsExist() { return this.distTargetRows.length > 0; }
     get distHasTsm() { return !!this.distTsmName; }
+    get showDistributionSection() { return this.distMode || this.zoneRecordMode; }
+    get isZoneDist() { return this.distLevel === 'Zone'; }
+    get isDistCustomSplit() { return this.distSplitMode === 'custom'; }
+    get distSplitRevenueAllocated() { return this.distSplitRows.reduce((s, r) => s + (parseFloat(r.revenue) || 0), 0); }
+    get distSplitVolumeAllocated() { return this.distSplitRows.reduce((s, r) => s + (parseFloat(r.volume) || 0), 0); }
+    get distSplitRevenueRemaining() { return parseFloat((this.distSelectedRevenue - this.distSplitRevenueAllocated).toFixed(2)); }
+    get distSplitVolumeRemaining() { return parseFloat((this.distSelectedVolume - this.distSplitVolumeAllocated).toFixed(2)); }
+    get distSplitRevenueValid() { return Math.abs(this.distSplitRevenueRemaining) < 0.01; }
+    get distSplitVolumeValid() { return Math.abs(this.distSplitVolumeRemaining) < 0.01; }
+    get distSplitRevenueRemainingClass() {
+        if (this.distSplitRevenueValid) return 'remaining-chip remaining_valid';
+        if (this.distSplitRevenueRemaining < 0) return 'remaining-chip remaining_over';
+        return 'remaining-chip remaining_under';
+    }
+    get distSplitVolumeRemainingClass() {
+        if (this.distSplitVolumeValid) return 'remaining-chip remaining_valid';
+        if (this.distSplitVolumeRemaining < 0) return 'remaining-chip remaining_over';
+        return 'remaining-chip remaining_under';
+    }
+    get distSplitRevenueRemainingLabel() {
+        if (this.distSplitRevenueValid) return '✓ Revenue fully allocated';
+        const r = this.distSplitRevenueRemaining;
+        return r > 0 ? `${r.toLocaleString()} still to allocate` : `Over-allocated by ${Math.abs(r).toLocaleString()}`;
+    }
+    get distSplitVolumeRemainingLabel() {
+        if (this.distSplitVolumeValid) return '✓ Volume fully allocated';
+        const r = this.distSplitVolumeRemaining;
+        return r > 0 ? `${r} units still to allocate` : `Over-allocated by ${Math.abs(r)} units`;
+    }
+    get isTerritoryDist() { return this.distLevel === 'Territory'; }
+    get distChildLabel() { return this.distLevel === 'Zone' ? 'Territories' : 'Members'; }
+    get distChildCount() { return this.distLevel === 'Zone' ? this.territories.length : this.members.length; }
+    get distContextName() { return this.distLevel === 'Zone' ? this.zoneName : this.distTerritoryName; }
+    get distButtonLabel() { return 'Distribute to ' + this.distChildLabel; }
     get distTargetRowsDisplay() {
         return this.distTargetRows.map(r => ({
             ...r,
@@ -278,7 +305,7 @@ export default class TargetManagement extends LightningElement {
     get saveDisabled() { return !this.formValid || this.saving; }
     get distSaveDisabled() {
         if (!this.distHasSelection) return true;
-        if (this.isCustomSplit && (!this.splitRevenueValid || !this.splitVolumeValid)) return true;
+        if (this.isDistCustomSplit && (!this.distSplitRevenueValid || !this.distSplitVolumeValid)) return true;
         return this.saving;
     }
 
@@ -383,7 +410,7 @@ export default class TargetManagement extends LightningElement {
 
         if (this.distLevel === 'Zone') {
             this.selectedZoneId = this._recordId;
-            targetPromise = Promise.resolve([]);
+            targetPromise = getZoneTargets({ zoneId: this._recordId });
             childPromise = getTerritories({ zoneId: this._recordId });
         } else {
             this.selectedTerritoryId = this._recordId;
@@ -397,6 +424,9 @@ export default class TargetManagement extends LightningElement {
                 this.distTargetRows = targets;
                 if (this.distLevel === 'Zone') {
                     this.territories = childList;
+                    if (childList.length === 0) {
+                        this.toast('warning', 'No territories are set up under this zone. Distribution will have no effect.');
+                    }
                 } else {
                     this.members = childList;
                     this.distTerritoryName =
@@ -406,7 +436,7 @@ export default class TargetManagement extends LightningElement {
                         this.toast('warning', 'No TSM is assigned to this territory. Showing all territory members.');
                     }
                 }
-                this.splitRows = childList.map(c => ({
+                this.distSplitRows = childList.map(c => ({
                     childId: c.Id,
                     childName: c.Name,
                     level: this.distLevel === 'Zone' ? 'Territory' : 'Member',
@@ -416,6 +446,20 @@ export default class TargetManagement extends LightningElement {
             })
             .catch(() => { this.toast('error', 'Failed to load distribution data.'); })
             .finally(() => { this.distLoading = false; });
+    }
+
+    handleInputClick(evt) { evt.stopPropagation(); }
+
+    handleDistActualChange(evt) {
+        const label = evt.currentTarget.dataset.label;
+        const field = evt.currentTarget.dataset.field;
+        const val = parseFloat(evt.target.value) || 0;
+        this.distTargetRows = this.distTargetRows.map(r =>
+            r.Period_Label__c === label ? { ...r, [field]: val } : r
+        );
+        if (this.isDistCustomSplit && this.distSelectedLabels.includes(label)) {
+            this.refreshDistSplitAmounts();
+        }
     }
 
     handleDistRowSelect(evt) {
@@ -438,16 +482,16 @@ export default class TargetManagement extends LightningElement {
     refreshDistSplitAmounts() {
         const totalRev = this.distSelectedRevenue;
         const totalVol = this.distSelectedVolume;
-        const count = this.splitRows.length || 1;
+        const count = this.distSplitRows.length || 1;
         const eqRev = parseFloat((totalRev / count).toFixed(2));
         const eqVol = parseFloat((totalVol / count).toFixed(2));
-        this.splitRows = this.splitRows.map((r, idx) => ({
+        this.distSplitRows = this.distSplitRows.map((r, idx) => ({
             ...r,
-            revenue: idx === this.splitRows.length - 1
-                ? parseFloat((totalRev - eqRev * (this.splitRows.length - 1)).toFixed(2))
+            revenue: idx === this.distSplitRows.length - 1
+                ? parseFloat((totalRev - eqRev * (this.distSplitRows.length - 1)).toFixed(2))
                 : eqRev,
-            volume: idx === this.splitRows.length - 1
-                ? parseFloat((totalVol - eqVol * (this.splitRows.length - 1)).toFixed(2))
+            volume: idx === this.distSplitRows.length - 1
+                ? parseFloat((totalVol - eqVol * (this.distSplitRows.length - 1)).toFixed(2))
                 : eqVol
         }));
     }
@@ -458,12 +502,16 @@ export default class TargetManagement extends LightningElement {
             this.toast('error', 'Select at least one period to distribute.');
             return;
         }
-        if (this.isCustomSplit && !this.splitRevenueValid) {
-            this.toast('error', 'Revenue allocation must equal the territory target total.');
+        if (this.isZoneDist && this.distSelectedRevenue === 0) {
+            this.toast('error', 'Please enter actual revenue for the selected periods before distributing.');
             return;
         }
-        if (this.isCustomSplit && !this.splitVolumeValid) {
-            this.toast('error', 'Volume allocation must equal the territory target total.');
+        if (this.isDistCustomSplit && !this.distSplitRevenueValid) {
+            this.toast('error', 'Revenue allocation must equal the selected target total.');
+            return;
+        }
+        if (this.isDistCustomSplit && !this.distSplitVolumeValid) {
+            this.toast('error', 'Volume allocation must equal the selected target total.');
             return;
         }
         const totalRev = this.distSelectedRevenue;
@@ -473,13 +521,13 @@ export default class TargetManagement extends LightningElement {
             recordId: this._recordId,
             period: this.distTargetRows[0]?.Period__c || 'Quarterly',
             year: this.selectedYear,
-            splitMode: this.form.splitMode,
+            splitMode: this.distSplitMode,
             periodRows: this.distSelectedLabels.map(label => {
                 const row = this.distTargetRows.find(r => r.Period_Label__c === label);
                 return { label, revenue: row ? row.Revenue_Target__c : 0, volume: row ? row.Volumne_Target__c : 0 };
             }),
-            splits: this.form.splitMode === 'custom'
-                ? this.splitRows.map(r => ({
+            splits: this.distSplitMode === 'custom'
+                ? this.distSplitRows.map(r => ({
                     childId: r.childId,
                     childName: r.childName,
                     revenuePct: totalRev > 0 ? parseFloat(((r.revenue / totalRev) * 100).toFixed(4)) : 0,
@@ -488,7 +536,8 @@ export default class TargetManagement extends LightningElement {
                 : []
         };
         this.saving = true;
-        distributeToMembers({ payloadJson: JSON.stringify(payload) })
+        const distFn = this.distLevel === 'Zone' ? distributeToTerritories : distributeToMembers;
+        distFn({ payloadJson: JSON.stringify(payload) })
             .then(() => {
                 this.toast('success', this.distLevel === 'Zone'
                     ? 'Targets distributed to territories successfully!'
@@ -498,6 +547,22 @@ export default class TargetManagement extends LightningElement {
             })
             .catch(err => { this.toast('error', err?.body?.message || 'Distribution failed.'); })
             .finally(() => { this.saving = false; });
+    }
+
+    handleDistSplitModeChange(evt) {
+        this.distSplitMode = evt.detail.value;
+        if (evt.detail.value === 'custom') {
+            this.refreshDistSplitAmounts();
+        }
+    }
+
+    handleDistSplitRowChange(evt) {
+        const childId = evt.currentTarget.dataset.id;
+        const field = evt.currentTarget.dataset.field;
+        const val = parseFloat(evt.target.value) || 0;
+        this.distSplitRows = this.distSplitRows.map(r =>
+            r.childId === childId ? { ...r, [field]: val } : r
+        );
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -781,6 +846,7 @@ export default class TargetManagement extends LightningElement {
             period: this.form.period,
             year: this.selectedYear,
             splitMode: this.form.splitMode,
+            noCascade: this.zoneRecordMode,
             periodRows: this.periodRows.map(r => ({
                 label: r.label,
                 revenue: parseFloat(r.revenue) || 0,

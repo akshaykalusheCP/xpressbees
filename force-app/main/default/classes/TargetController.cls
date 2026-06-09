@@ -43,6 +43,7 @@ public with sharing class TargetController {
         @AuraEnabled public String           period;      // Monthly | Quarterly | Annually
         @AuraEnabled public Integer          year;        // e.g. 2025, 2026
         @AuraEnabled public String           splitMode;   // equal | custom
+        @AuraEnabled public Boolean          noCascade;   // true when saving from zone record page (AOP only, no cascade)
         @AuraEnabled public List<PeriodRow>  periodRows;
         @AuraEnabled public List<SplitEntry> splits;      // only for custom mode
     }
@@ -201,6 +202,23 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     // ═════════════════════════════════════════════════════════════════════════
 
     @AuraEnabled(cacheable=true)
+    public static List<Zone_Target__c> getZoneTargets(Id zoneId) {
+        return [
+            SELECT Id,
+                Period__c,
+                Period_Label__c,
+                Revenue_Target__c,
+                Volumne_Target__c,
+                AOP_Revenue_Target_in_Lacs__c,
+                AOP_Volume_Target_Tons__c,
+                Split_Mode__c
+            FROM Zone_Target__c
+            WHERE Zone_C__c = :zoneId
+            ORDER BY Period__c, Period_Label__c
+        ];
+    }
+
+    @AuraEnabled(cacheable=true)
     public static List<Territory_Target__c> getTerritoryTargets(Id territoryId) {
         return [
             SELECT Id,
@@ -249,6 +267,61 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
                     distributeTerritoryDesiredEqual(tt, p.recordId, p.period);
                 } else {
                     distributeTerritoryDesiredCustom(tt, p.splits, p.period, p.recordId);
+                }
+            }
+
+        } catch (AuraHandledException ahe) {
+            throw ahe;
+        } catch (Exception e) {
+            throw new AuraHandledException(e.getMessage());
+        }
+    }
+
+    @AuraEnabled
+    public static void distributeToTerritories(String payloadJson) {
+        try {
+            TargetPayload p = (TargetPayload) JSON.deserialize(payloadJson, TargetPayload.class);
+
+            if (p.recordId == null)
+                throw new AuraHandledException('Zone ID is required.');
+            if (p.periodRows == null || p.periodRows.isEmpty())
+                throw new AuraHandledException('Select at least one period to distribute.');
+
+            // Build a label → actual values map from the payload (zone manager's entered values)
+            Map<String, PeriodRow> periodRowMap = new Map<String, PeriodRow>();
+            Set<String> chosenLabels = new Set<String>();
+            for (PeriodRow pr : p.periodRows) {
+                periodRowMap.put(pr.label, pr);
+                chosenLabels.add(pr.label);
+            }
+
+            // Fetch existing Zone_Target__c records for selected periods
+            List<Zone_Target__c> ztRows = [
+                SELECT Id, Period_Label__c, Revenue_Target__c, Volumne_Target__c
+                FROM Zone_Target__c
+                WHERE Zone_C__c = :p.recordId
+                AND   Period_Label__c IN :chosenLabels
+            ];
+
+            if (ztRows.isEmpty())
+                throw new AuraHandledException('No zone targets found for the selected periods.');
+
+            // Step 1 — persist the zone manager's entered actual values onto Zone_Target__c
+            for (Zone_Target__c zt : ztRows) {
+                PeriodRow pr = periodRowMap.get(zt.Period_Label__c);
+                if (pr != null) {
+                    zt.Revenue_Target__c = pr.revenue != null ? pr.revenue : 0;
+                    zt.Volumne_Target__c  = pr.volume  != null ? pr.volume  : 0;
+                }
+            }
+            update ztRows;
+
+            // Step 2 — distribute those actual values down to Territory_Target__c
+            for (Zone_Target__c zt : ztRows) {
+                if (p.splitMode == 'equal') {
+                    distributeZoneDesiredEqual(zt, p.recordId, p.period);
+                } else {
+                    distributeZoneDesiredCustom(zt, p.splits, p.period, p.recordId);
                 }
             }
 
@@ -612,9 +685,11 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         }
         upsert toUpsert;
 
-        for (Zone_Target__c zt : toUpsert) {
-            if (p.splitMode == 'equal') cascadeZoneEqual(zt, p.recordId, p.period);
-            else                        cascadeZoneCustom(zt, p.splits, p.period);
+        if (p.noCascade != true) {
+            for (Zone_Target__c zt : toUpsert) {
+                if (p.splitMode == 'equal') cascadeZoneEqual(zt, p.recordId, p.period);
+                else                        cascadeZoneCustom(zt, p.splits, p.period);
+            }
         }
     }
 
@@ -870,6 +945,55 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         mt.Revenue_Target__c   = tt.Revenue_Target__c;
         mt.Volumne_Target__c   = tt.Volumne_Target__c;
         upsert mt;
+    }
+
+    private static void distributeZoneDesiredEqual(Zone_Target__c zt, Id zoneId, String period) {
+        List<Territory__c> territories = [
+            SELECT Id FROM Territory__c WHERE Zone_custom__c = :zoneId ORDER BY Name
+        ];
+        if (territories.isEmpty()) return;
+
+        Decimal targetRev = zt.Revenue_Target__c != null ? zt.Revenue_Target__c : 0;
+        Decimal targetVol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
+        Decimal splitRev  = (targetRev / territories.size()).setScale(2);
+        Decimal splitVol  = (targetVol / territories.size()).setScale(2);
+
+        List<Territory_Target__c> ttList = new List<Territory_Target__c>();
+        for (Territory__c t : territories) {
+            Territory_Target__c tt  = fetchOrNewTerritoryTarget(t.Id, period, zt.Period_Label__c);
+            tt.Zone_Target__c       = zt.Id;
+            tt.Revenue_Target__c    = splitRev;
+            tt.Volumne_Target__c    = splitVol;
+            ttList.add(tt);
+        }
+        upsert ttList;
+    }
+
+    private static void distributeZoneDesiredCustom(
+        Zone_Target__c zt,
+        List<SplitEntry> splits,
+        String period,
+        Id zoneId
+    ) {
+        if (splits == null || splits.isEmpty()) return;
+
+        Decimal targetRev = zt.Revenue_Target__c != null ? zt.Revenue_Target__c : 0;
+        Decimal targetVol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
+
+        List<Territory_Target__c> ttList = new List<Territory_Target__c>();
+        for (SplitEntry se : splits) {
+            Decimal revenuePct  = se.revenuePct != null ? se.revenuePct : 0;
+            Decimal volumePct   = se.volumePct  != null ? se.volumePct  : revenuePct;
+            Decimal rev         = (targetRev * revenuePct / 100).setScale(2);
+            Decimal vol         = (targetVol * volumePct  / 100).setScale(2);
+
+            Territory_Target__c tt  = fetchOrNewTerritoryTarget(se.childId, period, zt.Period_Label__c);
+            tt.Zone_Target__c       = zt.Id;
+            tt.Revenue_Target__c    = rev;
+            tt.Volumne_Target__c    = vol;
+            ttList.add(tt);
+        }
+        upsert ttList;
     }
 
     private static Id getTerritoryTsmId(Id territoryId) {

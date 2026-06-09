@@ -24,18 +24,17 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     @track breadcrumbs = [];
 
     // ── Selections per level ───────────────────────────────────────────────────
-    @track selectedZoneTargetId = null; // Zone_Target__c ID (period mode)
-    @track selectedZoneId       = null; // Zone__c ID (All mode or always populated)
-    @track selectedZoneLabel    = null;
+    @track selectedZoneId    = null; // Zone__c ID — used for cross-period territory queries
+    @track selectedZoneLabel = null;
 
-    @track selectedTerritoryTargetId = null; // Territory_Target__c ID (period mode)
-    @track selectedTerritoryId       = null; // Territory__c ID (All mode or always populated)
-    @track selectedTerritoryLabel    = null;
-    @track selectedTerritoryData     = null;
+    @track selectedTerritoryId   = null; // Territory__c ID — used for cross-period member queries
+    @track selectedTerritoryLabel = null;
+    @track selectedTerritoryData  = null;
 
     @track selectedTsmName = null;
     @track selectedTsmId   = null;
 
+    @track selectedMemberId   = null; // Team_Member__c ID
     @track selectedMemberData = null;
 
     // ── Data ───────────────────────────────────────────────────────────────────
@@ -77,7 +76,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     async _loadData() {
         // Allow load in All mode even though activePeriodLabel is null
-        if (!this.isAllMode && !this._activePeriodLabel) { this.isLoading = false; return; }
+        if (!this.isAllMode && !this.selectedPeriodLabel) { this.isLoading = false; return; }
         this.isLoading = true;
         this.error = null;
         try {
@@ -90,7 +89,6 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     }
 
     async _fetchLevel() {
-        // In All mode p/pl are null — Apex handles no-period-filter case
         const p  = this.isAllMode ? null : this.selectedPeriodType;
         const pl = this.isAllMode ? null : this.selectedPeriodLabel;
 
@@ -107,10 +105,10 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             }
 
             case 'ZONE': {
+                // Always use zoneId + period so switching period returns correct territories
                 this._rawRows = await getTerritoryBreakdown({
                     period: p, periodLabel: pl,
-                    zoneTargetId: this.isAllMode ? null : this.selectedZoneTargetId,
-                    zoneId:       this.isAllMode ? this.selectedZoneId : null,
+                    zoneId: this.selectedZoneId,
                     filterTerritoryId: null
                 });
                 this._kpiFromRows();
@@ -118,18 +116,25 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             }
 
             case 'TERRITORY': {
+                // Re-fetch the territory row for the new period so KPI card stays accurate
+                if (!this.isAllMode && this.selectedTerritoryId) {
+                    const rows = await getTerritoryBreakdown({
+                        period: p, periodLabel: pl,
+                        zoneId: null,
+                        filterTerritoryId: this.selectedTerritoryId
+                    });
+                    if (rows.length) this.selectedTerritoryData = rows[0];
+                }
                 this._rawRows = [];
-                this.indiaKpi = this.selectedTerritoryData
-                    ? this._rowToKpi(this.selectedTerritoryData)
-                    : null;
+                this.indiaKpi = this.selectedTerritoryData ? this._rowToKpi(this.selectedTerritoryData) : null;
                 break;
             }
 
             case 'TSM': {
+                // Always use territoryId + period so switching period returns correct members
                 this._rawRows = await getMemberBreakdown({
                     period: p, periodLabel: pl,
-                    territoryTargetId: this.isAllMode ? null : this.selectedTerritoryTargetId,
-                    territoryId:       this.isAllMode ? this.selectedTerritoryId : null,
+                    territoryId: this.selectedTerritoryId,
                     filterMemberId: null
                 });
                 this._kpiFromRows();
@@ -137,10 +142,17 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             }
 
             case 'MEMBER': {
+                // Re-fetch the member row for the new period so KPI card stays accurate
+                if (!this.isAllMode && this.selectedMemberId) {
+                    const rows = await getMemberBreakdown({
+                        period: p, periodLabel: pl,
+                        territoryId: null,
+                        filterMemberId: this.selectedMemberId
+                    });
+                    if (rows.length) this.selectedMemberData = rows[0];
+                }
                 this._rawRows = [];
-                this.indiaKpi = this.selectedMemberData
-                    ? this._rowToKpi(this.selectedMemberData)
-                    : null;
+                this.indiaKpi = this.selectedMemberData ? this._rowToKpi(this.selectedMemberData) : null;
                 break;
             }
 
@@ -259,7 +271,8 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     }
 
     get isEmpty() {
-        return !this.isLoading && this._rawRows.length === 0 && !!this._activePeriodLabel
+        return !this.isLoading && this._rawRows.length === 0
+            && (this.isAllMode || !!this.selectedPeriodLabel)
             && ['INDIA', 'ZONE', 'TSM'].includes(this.viewLevel);
     }
 
@@ -418,7 +431,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             case 'TERRITORY':
                 this._clearFrom('TERRITORY');
                 this.breadcrumbs = [
-                    { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE', zoneTargetId: this.selectedZoneTargetId }
+                    { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
                 ];
                 this.viewLevel = 'TERRITORY';
                 this._drillFetch();
@@ -426,8 +439,8 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             case 'TSM':
                 this._clearFrom('TSM');
                 this.breadcrumbs = [
-                    { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE',      zoneTargetId: this.selectedZoneTargetId },
-                    { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY', territoryTargetId: this.selectedTerritoryTargetId }
+                    { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
+                    { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
                 ];
                 this.viewLevel = 'TSM';
                 this._drillFetch();
@@ -462,32 +475,31 @@ export default class TargetAnalyticsDashboard extends LightningElement {
         if (type === 'ZONE') {
             this._clearFrom('ZONE');
             this.breadcrumbs = [];
-            // In All mode, id IS the Zone__c ID; in period mode it's Zone_Target__c ID
-            this.selectedZoneTargetId = this.isAllMode ? null : id;
-            this.selectedZoneId       = this.isAllMode ? id : (rowData?.zoneId || null);
-            this.selectedZoneLabel    = label;
+            // zoneId is always the Zone__c ID whether All mode or period mode
+            this.selectedZoneId    = rowData?.zoneId || id;
+            this.selectedZoneLabel = label;
             this.viewLevel = 'ZONE';
 
         } else if (type === 'TERRITORY') {
             this._clearFrom('TERRITORY');
             this.breadcrumbs = [
-                { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE', zoneTargetId: this.selectedZoneTargetId }
+                { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
             ];
-            this.selectedTerritoryTargetId = this.isAllMode ? null : id;
-            this.selectedTerritoryId       = this.isAllMode ? id : (rowData?.territoryId || null);
-            this.selectedTerritoryLabel    = label;
-            this.selectedTerritoryData     = rowData;
-            this.selectedTsmName           = tsmName || null;
-            this.selectedTsmId             = tsmId   || null;
+            this.selectedTerritoryId   = rowData?.territoryId || id;
+            this.selectedTerritoryLabel = label;
+            this.selectedTerritoryData  = rowData;
+            this.selectedTsmName        = tsmName || null;
+            this.selectedTsmId          = tsmId   || null;
             this.viewLevel = 'TERRITORY';
 
         } else if (type === 'MEMBER') {
             this._clearFrom('MEMBER');
             this.breadcrumbs = [
-                { key: 'zone',      label: this.selectedZoneLabel,        level: 'ZONE',      zoneTargetId: this.selectedZoneTargetId },
-                { key: 'territory', label: this.selectedTerritoryLabel,   level: 'TERRITORY', territoryTargetId: this.selectedTerritoryTargetId },
-                { key: 'tsm',       label: this.selectedTsmName || 'TSM', level: 'TSM',       territoryTargetId: this.selectedTerritoryTargetId }
+                { key: 'zone',      label: this.selectedZoneLabel,        level: 'ZONE' },
+                { key: 'territory', label: this.selectedTerritoryLabel,   level: 'TERRITORY' },
+                { key: 'tsm',       label: this.selectedTsmName || 'TSM', level: 'TSM' }
             ];
+            this.selectedMemberId   = rowData?.memberId || id;
             this.selectedMemberData = rowData;
             this.viewLevel = 'MEMBER';
         }
@@ -499,8 +511,8 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     handleViewTSMTeam() {
         this._clearFrom('TSM');
         this.breadcrumbs = [
-            { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE',      zoneTargetId: this.selectedZoneTargetId },
-            { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY', territoryTargetId: this.selectedTerritoryTargetId }
+            { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
+            { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
         ];
         this.viewLevel = 'TSM';
         this._drillFetch();
@@ -508,7 +520,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     handleBreadcrumbClick(event) {
         event.preventDefault();
-        const { level, zoneTargetId, territoryTargetId } = event.currentTarget.dataset;
+        const { level } = event.currentTarget.dataset;
 
         switch (level) {
             case 'INDIA':
@@ -519,21 +531,20 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             case 'ZONE':
                 this._clearFrom('ZONE');
                 this.breadcrumbs = [];
-                this.selectedZoneTargetId = zoneTargetId;
                 this.viewLevel = 'ZONE';
                 break;
             case 'TERRITORY':
                 this._clearFrom('TERRITORY');
                 this.breadcrumbs = [
-                    { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE', zoneTargetId: this.selectedZoneTargetId }
+                    { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
                 ];
                 this.viewLevel = 'TERRITORY';
                 break;
             case 'TSM':
                 this._clearFrom('TSM');
                 this.breadcrumbs = [
-                    { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE',      zoneTargetId: this.selectedZoneTargetId },
-                    { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY', territoryTargetId }
+                    { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
+                    { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
                 ];
                 this.viewLevel = 'TSM';
                 break;
@@ -562,13 +573,12 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     // Clear all state BELOW (not including) a given level
     _clearFrom(level) {
         const idx = LEVELS.indexOf(level);
-        if (idx <= 0) { this.selectedZoneTargetId = null; this.selectedZoneId = null; this.selectedZoneLabel = null; }
+        if (idx <= 0) { this.selectedZoneId = null; this.selectedZoneLabel = null; }
         if (idx <= 1) {
-            this.selectedTerritoryTargetId = null; this.selectedTerritoryId = null;
-            this.selectedTerritoryLabel    = null; this.selectedTerritoryData = null;
-            this.selectedTsmName = null; this.selectedTsmId = null;
+            this.selectedTerritoryId   = null; this.selectedTerritoryLabel = null;
+            this.selectedTerritoryData = null; this.selectedTsmName = null; this.selectedTsmId = null;
         }
-        if (idx <= 3) { this.selectedMemberData = null; }
+        if (idx <= 3) { this.selectedMemberId = null; this.selectedMemberData = null; }
         this._rawRows = [];
         this.indiaKpi = null;
     }

@@ -21,9 +21,9 @@ public with sharing class TargetAnalyticsDashboardController {
     }
 
     public class KpiRow {
-        @AuraEnabled public String id;
+        @AuraEnabled public String id;           // Record ID (Target record or object ID in All mode)
         @AuraEnabled public String label;
-        @AuraEnabled public String type; // ZONE | TERRITORY | MEMBER
+        @AuraEnabled public String type;         // ZONE | TERRITORY | MEMBER
         @AuraEnabled public Decimal revenueTarget;
         @AuraEnabled public Decimal revenueAchievement;
         @AuraEnabled public Decimal revenueAttainment;
@@ -32,8 +32,9 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public Decimal volumeAttainment;
         @AuraEnabled public String tsmName;
         @AuraEnabled public String tsmId;
-        @AuraEnabled public String zoneId;       // Zone__c ID — populated for ZONE rows
-        @AuraEnabled public String territoryId;  // Territory__c ID — populated for TERRITORY rows
+        @AuraEnabled public String zoneId;       // Zone__c ID — always populated for ZONE rows
+        @AuraEnabled public String territoryId;  // Territory__c ID — always populated for TERRITORY rows
+        @AuraEnabled public String memberId;     // Team_Member__c ID — always populated for MEMBER rows
     }
 
     public class IndiaKpi {
@@ -159,22 +160,9 @@ public with sharing class TargetAnalyticsDashboardController {
         kpi.revenueTarget = 0; kpi.revenueAchievement = 0;
         kpi.volumeTarget  = 0; kpi.volumeAchievement  = 0; kpi.zoneCount = 0;
 
-        List<Zone_Target__c> zones;
-        if (String.isBlank(period)) {
-            // All mode — no period filter
-            zones = [
-                SELECT AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c,
-                       AOP_Volume_Target_Tons__c, Volumne_Achievement__c
-                FROM Zone_Target__c
-            ];
-        } else {
-            zones = [
-                SELECT AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c,
-                       AOP_Volume_Target_Tons__c, Volumne_Achievement__c
-                FROM Zone_Target__c
-                WHERE Period__c = :period AND Period_Label__c = :periodLabel
-            ];
-        }
+        List<Zone_Target__c> zones = String.isBlank(period)
+            ? [SELECT AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c FROM Zone_Target__c]
+            : [SELECT AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c FROM Zone_Target__c WHERE Period__c = :period AND Period_Label__c = :periodLabel];
 
         for (Zone_Target__c zt : zones) {
             kpi.revenueTarget      += zt.AOP_Revenue_Target_in_Lacs__c != null ? zt.AOP_Revenue_Target_in_Lacs__c : 0;
@@ -198,23 +186,20 @@ public with sharing class TargetAnalyticsDashboardController {
     public static List<KpiRow> getZoneBreakdown(String period, String periodLabel, String filterZoneId) {
 
         if (String.isBlank(period)) {
-            // All mode — aggregate all Zone_Target__c records by zone
+            // All mode — aggregate all Zone_Target__c records grouped by zone
             Map<String, KpiRow> zoneMap = new Map<String, KpiRow>();
             for (Zone_Target__c r : [
-                SELECT Id, Zone_C__c, Zone_C__r.Name,
+                SELECT Zone_C__c, Zone_C__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c,
                        AOP_Volume_Target_Tons__c, Volumne_Achievement__c
-                FROM Zone_Target__c
-                WHERE Zone_C__c != null
-                ORDER BY Zone_C__r.Name
+                FROM Zone_Target__c WHERE Zone_C__c != null ORDER BY Zone_C__r.Name
             ]) {
                 String zId = r.Zone_C__c;
                 if (!zoneMap.containsKey(zId)) {
                     KpiRow k = new KpiRow();
-                    k.id     = zId; // Zone__c ID used as row ID in All mode
-                    k.zoneId = zId;
-                    k.label  = r.Zone_C__r != null ? r.Zone_C__r.Name : zId;
-                    k.type   = 'ZONE';
+                    k.id = zId; k.zoneId = zId;
+                    k.label = r.Zone_C__r != null ? r.Zone_C__r.Name : zId;
+                    k.type = 'ZONE';
                     k.revenueTarget = 0; k.revenueAchievement = 0;
                     k.volumeTarget  = 0; k.volumeAchievement  = 0;
                     zoneMap.put(zId, k);
@@ -235,32 +220,14 @@ public with sharing class TargetAnalyticsDashboardController {
         }
 
         // Period-specific mode
-        List<Zone_Target__c> records;
-        if (String.isNotBlank(filterZoneId)) {
-            records = [
-                SELECT Id, Zone_C__c, Zone_C__r.Name,
-                       AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c,
-                       AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c
-                FROM Zone_Target__c
-                WHERE Period__c = :period AND Period_Label__c = :periodLabel AND Zone_C__c = :filterZoneId
-                ORDER BY Zone_C__r.Name
-            ];
-        } else {
-            records = [
-                SELECT Id, Zone_C__c, Zone_C__r.Name,
-                       AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c,
-                       AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c
-                FROM Zone_Target__c
-                WHERE Period__c = :period AND Period_Label__c = :periodLabel
-                ORDER BY Zone_C__r.Name
-            ];
-        }
+        List<Zone_Target__c> records = String.isNotBlank(filterZoneId)
+            ? [SELECT Id, Zone_C__c, Zone_C__r.Name, AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c FROM Zone_Target__c WHERE Period__c = :period AND Period_Label__c = :periodLabel AND Zone_C__c = :filterZoneId ORDER BY Zone_C__r.Name]
+            : [SELECT Id, Zone_C__c, Zone_C__r.Name, AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c FROM Zone_Target__c WHERE Period__c = :period AND Period_Label__c = :periodLabel ORDER BY Zone_C__r.Name];
 
         List<KpiRow> result = new List<KpiRow>();
         for (Zone_Target__c r : records) {
             KpiRow k = new KpiRow();
-            k.id                 = r.Id;
-            k.zoneId             = r.Zone_C__c;
+            k.id = r.Id; k.zoneId = r.Zone_C__c;
             k.label              = r.Zone_C__r != null ? r.Zone_C__r.Name : r.Id;
             k.type               = 'ZONE';
             k.revenueTarget      = r.AOP_Revenue_Target_in_Lacs__c != null ? r.AOP_Revenue_Target_in_Lacs__c : 0;
@@ -275,46 +242,27 @@ public with sharing class TargetAnalyticsDashboardController {
     }
 
     // ─── Territory Breakdown ──────────────────────────────────────────────────
+    // Priority: All mode → filterTerritoryId → zoneId+period → all for period
 
-    // zoneId = Zone__c ID (used in All mode); zoneTargetId = Zone_Target__c ID (used in period mode)
     @AuraEnabled(cacheable=true)
-    public static List<KpiRow> getTerritoryBreakdown(String period, String periodLabel, String zoneTargetId, String zoneId, String filterTerritoryId) {
+    public static List<KpiRow> getTerritoryBreakdown(String period, String periodLabel, String zoneId, String filterTerritoryId) {
 
         if (String.isBlank(period)) {
-            // All mode — aggregate Territory_Target__c by territory, filtered by Zone__c ID
+            // All mode — aggregate by territory, optionally filtered by zone
             Map<String, KpiRow> terrMap = new Map<String, KpiRow>();
-            List<Territory_Target__c> allRecords;
-            if (String.isNotBlank(zoneId)) {
-                allRecords = [
-                    SELECT Id, Territory__c, Territory__r.Name,
-                           Territory__r.TSM__c, Territory__r.TSM__r.Name,
-                           AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c,
-                           AOP_Volume_Target_Tons__c, Volumne_Achievement__c
-                    FROM Territory_Target__c
-                    WHERE Territory__r.Zone_custom__c = :zoneId
-                    ORDER BY Territory__r.Name
-                ];
-            } else {
-                allRecords = [
-                    SELECT Id, Territory__c, Territory__r.Name,
-                           Territory__r.TSM__c, Territory__r.TSM__r.Name,
-                           AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c,
-                           AOP_Volume_Target_Tons__c, Volumne_Achievement__c
-                    FROM Territory_Target__c
-                    ORDER BY Territory__r.Name
-                ];
-            }
+            List<Territory_Target__c> allRecords = String.isNotBlank(zoneId)
+                ? [SELECT Territory__c, Territory__r.Name, Territory__r.TSM__c, Territory__r.TSM__r.Name, AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c FROM Territory_Target__c WHERE Territory__r.Zone_custom__c = :zoneId ORDER BY Territory__r.Name]
+                : [SELECT Territory__c, Territory__r.Name, Territory__r.TSM__c, Territory__r.TSM__r.Name, AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, AOP_Volume_Target_Tons__c, Volumne_Achievement__c FROM Territory_Target__c ORDER BY Territory__r.Name];
+
             for (Territory_Target__c r : allRecords) {
                 String tId = r.Territory__c;
                 if (!terrMap.containsKey(tId)) {
                     KpiRow k = new KpiRow();
-                    k.id          = tId; // Territory__c ID in All mode
-                    k.territoryId = tId;
-                    k.label       = r.Territory__r != null ? r.Territory__r.Name : tId;
-                    k.type        = 'TERRITORY';
-                    k.tsmId       = r.Territory__r != null ? r.Territory__r.TSM__c : null;
-                    k.tsmName     = (r.Territory__r != null && r.Territory__r.TSM__r != null)
-                                        ? r.Territory__r.TSM__r.Name : null;
+                    k.id = tId; k.territoryId = tId;
+                    k.label = r.Territory__r != null ? r.Territory__r.Name : tId;
+                    k.type = 'TERRITORY';
+                    k.tsmId   = r.Territory__r != null ? r.Territory__r.TSM__c : null;
+                    k.tsmName = (r.Territory__r != null && r.Territory__r.TSM__r != null) ? r.Territory__r.TSM__r.Name : null;
                     k.revenueTarget = 0; k.revenueAchievement = 0;
                     k.volumeTarget  = 0; k.volumeAchievement  = 0;
                     terrMap.put(tId, k);
@@ -338,28 +286,26 @@ public with sharing class TargetAnalyticsDashboardController {
         List<Territory_Target__c> records;
         if (String.isNotBlank(filterTerritoryId)) {
             records = [
-                SELECT Id, Territory__c, Territory__r.Name,
-                       Territory__r.TSM__c, Territory__r.TSM__r.Name,
+                SELECT Id, Territory__c, Territory__r.Name, Territory__r.TSM__c, Territory__r.TSM__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c,
                        AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c
                 FROM Territory_Target__c
                 WHERE Period__c = :period AND Period_Label__c = :periodLabel AND Territory__c = :filterTerritoryId
                 ORDER BY Territory__r.Name
             ];
-        } else if (String.isNotBlank(zoneTargetId)) {
+        } else if (String.isNotBlank(zoneId)) {
+            // Filter by Zone__c ID + period — correct cross-period query
             records = [
-                SELECT Id, Territory__c, Territory__r.Name,
-                       Territory__r.TSM__c, Territory__r.TSM__r.Name,
+                SELECT Id, Territory__c, Territory__r.Name, Territory__r.TSM__c, Territory__r.TSM__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c,
                        AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c
                 FROM Territory_Target__c
-                WHERE Zone_Target__c = :zoneTargetId
+                WHERE Territory__r.Zone_custom__c = :zoneId AND Period__c = :period AND Period_Label__c = :periodLabel
                 ORDER BY Territory__r.Name
             ];
         } else {
             records = [
-                SELECT Id, Territory__c, Territory__r.Name,
-                       Territory__r.TSM__c, Territory__r.TSM__r.Name,
+                SELECT Id, Territory__c, Territory__r.Name, Territory__r.TSM__c, Territory__r.TSM__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Revenue_Achievement__c, Revenue_Attainment__c,
                        AOP_Volume_Target_Tons__c, Volumne_Achievement__c, Volume_Attainment__c
                 FROM Territory_Target__c
@@ -371,13 +317,11 @@ public with sharing class TargetAnalyticsDashboardController {
         List<KpiRow> result = new List<KpiRow>();
         for (Territory_Target__c r : records) {
             KpiRow k = new KpiRow();
-            k.id                 = r.Id;
-            k.territoryId        = r.Territory__c;
+            k.id = r.Id; k.territoryId = r.Territory__c;
             k.label              = r.Territory__r != null ? r.Territory__r.Name : r.Id;
             k.type               = 'TERRITORY';
             k.tsmId              = r.Territory__r != null ? r.Territory__r.TSM__c : null;
-            k.tsmName            = (r.Territory__r != null && r.Territory__r.TSM__r != null)
-                                        ? r.Territory__r.TSM__r.Name : null;
+            k.tsmName            = (r.Territory__r != null && r.Territory__r.TSM__r != null) ? r.Territory__r.TSM__r.Name : null;
             k.revenueTarget      = r.AOP_Revenue_Target_in_Lacs__c != null ? r.AOP_Revenue_Target_in_Lacs__c : 0;
             k.revenueAchievement = r.Revenue_Achievement__c         != null ? r.Revenue_Achievement__c         : 0;
             k.revenueAttainment  = r.Revenue_Attainment__c          != null ? r.Revenue_Attainment__c          : 0;
@@ -390,42 +334,25 @@ public with sharing class TargetAnalyticsDashboardController {
     }
 
     // ─── Member Breakdown ─────────────────────────────────────────────────────
+    // Priority: All mode → filterMemberId (Team_Member__c ID) → territoryId+period → all for period
 
-    // territoryId = Territory__c ID (used in All mode); territoryTargetId = Territory_Target__c ID (period mode)
     @AuraEnabled(cacheable=true)
-    public static List<KpiRow> getMemberBreakdown(String period, String periodLabel, String territoryTargetId, String territoryId, String filterMemberId) {
+    public static List<KpiRow> getMemberBreakdown(String period, String periodLabel, String territoryId, String filterMemberId) {
 
         if (String.isBlank(period)) {
-            // All mode — aggregate Member_Target__c by member, filtered by Territory__c ID via subquery
+            // All mode — aggregate by member, optionally filtered by territory
             Map<String, KpiRow> memberMap = new Map<String, KpiRow>();
-            List<Member_Target__c> allRecords;
-            if (String.isNotBlank(territoryId)) {
-                allRecords = [
-                    SELECT Id, Team_Member__c, Team_Member__r.Name,
-                           AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c,
-                           AOP_Volume_Target_Tons__c, Achieved_Volume__c
-                    FROM Member_Target__c
-                    WHERE Territory_Target__c IN (
-                        SELECT Id FROM Territory_Target__c WHERE Territory__c = :territoryId
-                    )
-                    ORDER BY Team_Member__r.Name
-                ];
-            } else {
-                allRecords = [
-                    SELECT Id, Team_Member__c, Team_Member__r.Name,
-                           AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c,
-                           AOP_Volume_Target_Tons__c, Achieved_Volume__c
-                    FROM Member_Target__c
-                    ORDER BY Team_Member__r.Name
-                ];
-            }
+            List<Member_Target__c> allRecords = String.isNotBlank(territoryId)
+                ? [SELECT Team_Member__c, Team_Member__r.Name, AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c, AOP_Volume_Target_Tons__c, Achieved_Volume__c FROM Member_Target__c WHERE Territory_Target__c IN (SELECT Id FROM Territory_Target__c WHERE Territory__c = :territoryId) ORDER BY Team_Member__r.Name]
+                : [SELECT Team_Member__c, Team_Member__r.Name, AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c, AOP_Volume_Target_Tons__c, Achieved_Volume__c FROM Member_Target__c ORDER BY Team_Member__r.Name];
+
             for (Member_Target__c r : allRecords) {
                 String mId = r.Team_Member__c;
                 if (!memberMap.containsKey(mId)) {
                     KpiRow k = new KpiRow();
-                    k.id    = mId;
+                    k.id = mId; k.memberId = mId;
                     k.label = r.Team_Member__r != null ? r.Team_Member__r.Name : mId;
-                    k.type  = 'MEMBER';
+                    k.type = 'MEMBER';
                     k.revenueTarget = 0; k.revenueAchievement = 0;
                     k.volumeTarget  = 0; k.volumeAchievement  = 0;
                     memberMap.put(mId, k);
@@ -448,6 +375,7 @@ public with sharing class TargetAnalyticsDashboardController {
         // Period-specific mode
         List<Member_Target__c> records;
         if (String.isNotBlank(filterMemberId)) {
+            // filterMemberId is Team_Member__c ID
             records = [
                 SELECT Id, Team_Member__c, Team_Member__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c, Revenue_Attainment__c,
@@ -455,13 +383,18 @@ public with sharing class TargetAnalyticsDashboardController {
                 FROM Member_Target__c
                 WHERE Period__c = :period AND Period_Label__c = :periodLabel AND Team_Member__c = :filterMemberId
             ];
-        } else if (String.isNotBlank(territoryTargetId)) {
+        } else if (String.isNotBlank(territoryId)) {
+            // Filter by Territory__c ID + period via subquery
             records = [
                 SELECT Id, Team_Member__c, Team_Member__r.Name,
                        AOP_Revenue_Target_in_Lacs__c, Achieved_Revenue__c, Revenue_Attainment__c,
                        AOP_Volume_Target_Tons__c, Achieved_Volume__c, Volume_Attainment__c
                 FROM Member_Target__c
-                WHERE Territory_Target__c = :territoryTargetId
+                WHERE Period__c = :period AND Period_Label__c = :periodLabel
+                AND Territory_Target__c IN (
+                    SELECT Id FROM Territory_Target__c
+                    WHERE Territory__c = :territoryId AND Period__c = :period AND Period_Label__c = :periodLabel
+                )
                 ORDER BY Team_Member__r.Name
             ];
         } else {
@@ -478,7 +411,7 @@ public with sharing class TargetAnalyticsDashboardController {
         List<KpiRow> result = new List<KpiRow>();
         for (Member_Target__c r : records) {
             KpiRow k = new KpiRow();
-            k.id                 = r.Id;
+            k.id = r.Id; k.memberId = r.Team_Member__c;
             k.label              = r.Team_Member__r != null ? r.Team_Member__r.Name : r.Id;
             k.type               = 'MEMBER';
             k.revenueTarget      = r.AOP_Revenue_Target_in_Lacs__c != null ? r.AOP_Revenue_Target_in_Lacs__c : 0;
