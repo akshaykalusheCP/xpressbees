@@ -680,6 +680,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Zone_Target__c zt                   = fetchOrNewZoneTarget(p.recordId, p.period, fullLabel);
             zt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
             zt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            zt.Revenue_Target__c                = pr.revenue;
+            zt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
             zt.Split_Mode__c                    = p.splitMode;
             toUpsert.add(zt);
         }
@@ -708,6 +710,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             tt.Zone_Target__c                   = zt.Id;
             tt.AOP_Revenue_Target_in_Lacs__c    = splitRev;
             tt.AOP_Volume_Target_Tons__c         = splitVol;
+            tt.Revenue_Target__c                = splitRev;
+            tt.Volumne_Target__c                 = splitVol;
             tt.Split_Mode__c                    = 'equal';
             ttList.add(tt);
         }
@@ -729,6 +733,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             tt.Zone_Target__c                   = zt.Id;
             tt.AOP_Revenue_Target_in_Lacs__c    = rev;
             tt.AOP_Volume_Target_Tons__c         = vol;
+            tt.Revenue_Target__c                = rev;
+            tt.Volumne_Target__c                 = vol;
             tt.Split_Mode__c                    = 'equal';
             ttList.add(tt);
         }
@@ -761,6 +767,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Territory_Target__c tt              = fetchOrNewTerritoryTarget(p.recordId, p.period, fullLabel);
             tt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
             tt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            tt.Revenue_Target__c                = pr.revenue;
+            tt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
             tt.Split_Mode__c                    = p.splitMode;
             toUpsert.add(tt);
         }
@@ -829,6 +837,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             mt.Territory_Target__c              = tt.Id;
             mt.AOP_Revenue_Target_in_Lacs__c    = splitRev;
             mt.AOP_Volume_Target_Tons__c         = splitVol;
+            mt.Revenue_Target__c                = splitRev;
+            mt.Volumne_Target__c                 = splitVol;
             mtList.add(mt);
         }
         upsert mtList;
@@ -860,6 +870,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             mt.Territory_Target__c              = tt.Id;
             mt.AOP_Revenue_Target_in_Lacs__c    = rev;
             mt.AOP_Volume_Target_Tons__c         = vol;
+            mt.Revenue_Target__c                = rev;
+            mt.Volumne_Target__c                 = vol;
             mtList.add(mt);
         }
 
@@ -875,6 +887,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         mt.Territory_Target__c              = tt.Id;
         mt.AOP_Revenue_Target_in_Lacs__c    = tt.AOP_Revenue_Target_in_Lacs__c;
         mt.AOP_Volume_Target_Tons__c         = tt.AOP_Volume_Target_Tons__c;
+        mt.Revenue_Target__c                = tt.AOP_Revenue_Target_in_Lacs__c;
+        mt.Volumne_Target__c                 = tt.AOP_Volume_Target_Tons__c;
         upsert mt;
     }
 
@@ -960,10 +974,12 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
 
         List<Territory_Target__c> ttList = new List<Territory_Target__c>();
         for (Territory__c t : territories) {
-            Territory_Target__c tt  = fetchOrNewTerritoryTarget(t.Id, period, zt.Period_Label__c);
-            tt.Zone_Target__c       = zt.Id;
-            tt.Revenue_Target__c    = splitRev;
-            tt.Volumne_Target__c    = splitVol;
+            Territory_Target__c tt              = fetchOrNewTerritoryTarget(t.Id, period, zt.Period_Label__c);
+            tt.Zone_Target__c                   = zt.Id;
+            tt.AOP_Revenue_Target_in_Lacs__c    = splitRev;
+            tt.AOP_Volume_Target_Tons__c         = splitVol;
+            tt.Revenue_Target__c                = splitRev;
+            tt.Volumne_Target__c                 = splitVol;
             ttList.add(tt);
         }
         upsert ttList;
@@ -987,10 +1003,12 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Decimal rev         = (targetRev * revenuePct / 100).setScale(2);
             Decimal vol         = (targetVol * volumePct  / 100).setScale(2);
 
-            Territory_Target__c tt  = fetchOrNewTerritoryTarget(se.childId, period, zt.Period_Label__c);
-            tt.Zone_Target__c       = zt.Id;
-            tt.Revenue_Target__c    = rev;
-            tt.Volumne_Target__c    = vol;
+            Territory_Target__c tt              = fetchOrNewTerritoryTarget(se.childId, period, zt.Period_Label__c);
+            tt.Zone_Target__c                   = zt.Id;
+            tt.AOP_Revenue_Target_in_Lacs__c    = rev;
+            tt.AOP_Volume_Target_Tons__c         = vol;
+            tt.Revenue_Target__c                = rev;
+            tt.Volumne_Target__c                 = vol;
             ttList.add(tt);
         }
         upsert ttList;
@@ -1051,6 +1069,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Member_Target__c mt                 = fetchOrNewMemberTarget(p.recordId, p.period, fullLabel);
             mt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
             mt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            mt.Revenue_Target__c                = pr.revenue;
+            mt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
             toUpsert.add(mt);
         }
         upsert toUpsert;
