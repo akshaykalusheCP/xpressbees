@@ -7,6 +7,7 @@
  *  Settable levels : Zone | Territory | Member
  *
  *  Objects (one per level for clean profile-based permissions):
+ * 
  *    Zone_Target__c        lookup: Zone__c
  *    Territory_Target__c   lookup: Territory__c,  FK: Zone_Target__c
  *    Member_Target__c      lookup: Team_Member__c, FK: Territory_Target__c
@@ -201,7 +202,7 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     // SECTION 1b – Distribution mode
     // ═════════════════════════════════════════════════════════════════════════
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<Zone_Target__c> getZoneTargets(Id zoneId) {
         return [
             SELECT Id,
@@ -218,7 +219,7 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         ];
     }
 
-    @AuraEnabled(cacheable=true)
+    @AuraEnabled
     public static List<Territory_Target__c> getTerritoryTargets(Id territoryId) {
         return [
             SELECT Id,
@@ -311,10 +312,15 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
                 PeriodRow pr = periodRowMap.get(zt.Period_Label__c);
                 if (pr != null) {
                     zt.Revenue_Target__c = pr.revenue != null ? pr.revenue : 0;
-                    zt.Volumne_Target__c  = pr.volume  != null ? pr.volume  : 0;
+                    zt.Volumne_Target__c  = wholeNum(pr.volume);
                 }
             }
             update ztRows;
+
+            // Create/update ZM member target with actual values (AOP untouched)
+            for (Zone_Target__c zt : ztRows) {
+                upsertZoneManagerDesiredMemberTarget(zt, p.recordId, p.period);
+            }
 
             // Step 2 — distribute those actual values down to Territory_Target__c
             for (Zone_Target__c zt : ztRows) {
@@ -665,6 +671,11 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         }
     }
 
+    // ─── Whole-number volume helper ───────────────────────────────────────────
+    private static Decimal wholeNum(Decimal v) {
+        return v == null ? 0 : v.setScale(0, System.RoundingMode.DOWN);
+    }
+
     // ─── Period label helper ──────────────────────────────────────────────────
     private static String buildLabel(String rawLabel, Integer year) {
         if (year == null) year = Date.today().year();
@@ -679,13 +690,17 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             String fullLabel                    = buildLabel(pr.label, p.year);
             Zone_Target__c zt                   = fetchOrNewZoneTarget(p.recordId, p.period, fullLabel);
             zt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
-            zt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            zt.AOP_Volume_Target_Tons__c         = wholeNum(pr.volume);
             zt.Revenue_Target__c                = pr.revenue;
-            zt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
+            zt.Volumne_Target__c                 = wholeNum(pr.volume);
             zt.Split_Mode__c                    = p.splitMode;
             toUpsert.add(zt);
         }
         upsert toUpsert;
+
+        for (Zone_Target__c zt : toUpsert) {
+            upsertZoneManagerMemberTarget(zt, p.recordId, p.period);
+        }
 
         if (p.noCascade != true) {
             for (Zone_Target__c zt : toUpsert) {
@@ -702,7 +717,7 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         if (territories.isEmpty()) return;
 
         Decimal splitRev = (zt.AOP_Revenue_Target_in_Lacs__c / territories.size()).setScale(2);
-        Decimal splitVol = (zt.AOP_Volume_Target_Tons__c      / territories.size()).setScale(2);
+        Decimal splitVol = wholeNum(zt.AOP_Volume_Target_Tons__c / territories.size());
 
         List<Territory_Target__c> ttList = new List<Territory_Target__c>();
         for (Territory__c t : territories) {
@@ -727,7 +742,7 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Decimal revenuePct                  = se.revenuePct != null ? se.revenuePct : 0;
             Decimal volumePct                   = se.volumePct  != null ? se.volumePct  : revenuePct;
             Decimal rev                         = (zt.AOP_Revenue_Target_in_Lacs__c * revenuePct / 100).setScale(2);
-            Decimal vol                         = (zt.AOP_Volume_Target_Tons__c      * volumePct  / 100).setScale(2);
+            Decimal vol                         = wholeNum(zt.AOP_Volume_Target_Tons__c * volumePct / 100);
 
             Territory_Target__c tt              = fetchOrNewTerritoryTarget(se.childId, period, zt.Period_Label__c);
             tt.Zone_Target__c                   = zt.Id;
@@ -766,15 +781,16 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             String fullLabel                    = buildLabel(pr.label, p.year);
             Territory_Target__c tt              = fetchOrNewTerritoryTarget(p.recordId, p.period, fullLabel);
             tt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
-            tt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            tt.AOP_Volume_Target_Tons__c         = wholeNum(pr.volume);
             tt.Revenue_Target__c                = pr.revenue;
-            tt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
+            tt.Volumne_Target__c                 = wholeNum(pr.volume);
             tt.Split_Mode__c                    = p.splitMode;
             toUpsert.add(tt);
         }
         upsert toUpsert;
 
         for (Territory_Target__c tt : toUpsert) {
+            upsertTerritoryTsmMemberTarget(tt, p.recordId, p.period);
             if (p.splitMode == 'equal') cascadeTerritoryEqual(tt, p.recordId, p.period);
             else                        cascadeTerritoryCustom(tt, p.splits, p.period, p.recordId);
         }
@@ -823,13 +839,11 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     }
 
     private static void cascadeTerritoryEqual(Territory_Target__c tt, Id territoryId, String period) {
-        upsertTerritoryTsmMemberTarget(tt, territoryId, period);
-
         List<Team_Member__c> members = getDistributableMembersForTerritory(territoryId);
         if (members.isEmpty()) return;
 
         Decimal splitRev = (tt.AOP_Revenue_Target_in_Lacs__c / members.size()).setScale(2);
-        Decimal splitVol = (tt.AOP_Volume_Target_Tons__c      / members.size()).setScale(2);
+        Decimal splitVol = wholeNum(tt.AOP_Volume_Target_Tons__c / members.size());
 
         List<Member_Target__c> mtList = new List<Member_Target__c>();
         for (Team_Member__c m : members) {
@@ -864,7 +878,7 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Decimal revenuePct                  = se.revenuePct != null ? se.revenuePct : 0;
             Decimal volumePct                   = se.volumePct  != null ? se.volumePct  : revenuePct;
             Decimal rev                         = (tt.AOP_Revenue_Target_in_Lacs__c * revenuePct / 100).setScale(2);
-            Decimal vol                         = (tt.AOP_Volume_Target_Tons__c      * volumePct  / 100).setScale(2);
+            Decimal vol                         = wholeNum(tt.AOP_Volume_Target_Tons__c * volumePct / 100);
 
             Member_Target__c mt                 = fetchOrNewMemberTarget(se.childId, period, tt.Period_Label__c);
             mt.Territory_Target__c              = tt.Id;
@@ -875,7 +889,6 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             mtList.add(mt);
         }
 
-        upsertTerritoryTsmMemberTarget(tt, territoryId, period);
         upsert mtList;
     }
 
@@ -900,8 +913,10 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
 
         Decimal targetRev = tt.Revenue_Target__c != null ? tt.Revenue_Target__c : 0;
         Decimal targetVol = tt.Volumne_Target__c != null ? tt.Volumne_Target__c : 0;
+        if (targetRev == 0 && targetVol == 0) return;
+
         Decimal splitRev = (targetRev / members.size()).setScale(2);
-        Decimal splitVol = (targetVol / members.size()).setScale(2);
+        Decimal splitVol = wholeNum(targetVol / members.size());
 
         List<Member_Target__c> mtList = new List<Member_Target__c>();
         for (Team_Member__c m : members) {
@@ -937,7 +952,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             Decimal revenuePct = se.revenuePct != null ? se.revenuePct : 0;
             Decimal volumePct  = se.volumePct  != null ? se.volumePct  : revenuePct;
             Decimal rev        = (targetRev * revenuePct / 100).setScale(2);
-            Decimal vol        = (targetVol * volumePct / 100).setScale(2);
+            Decimal vol        = wholeNum(targetVol * volumePct / 100);
+            if (rev == 0 && vol == 0) continue;
 
             Member_Target__c mt    = fetchOrNewMemberTarget(se.childId, period, tt.Period_Label__c);
             mt.Territory_Target__c = tt.Id;
@@ -947,17 +963,17 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         }
 
         upsertTerritoryTsmDesiredMemberTarget(tt, territoryId, period);
-        upsert mtList;
+        if (!mtList.isEmpty()) upsert mtList;
     }
 
     private static void upsertTerritoryTsmDesiredMemberTarget(Territory_Target__c tt, Id territoryId, String period) {
         Id tsmId = getTerritoryTsmId(territoryId);
         if (tsmId == null) return;
 
-        Member_Target__c mt    = fetchOrNewMemberTarget(tsmId, period, tt.Period_Label__c);
-        mt.Territory_Target__c = tt.Id;
-        mt.Revenue_Target__c   = tt.Revenue_Target__c;
-        mt.Volumne_Target__c   = tt.Volumne_Target__c;
+        Member_Target__c mt                  = fetchOrNewMemberTarget(tsmId, period, tt.Period_Label__c);
+        mt.Territory_Target__c               = tt.Id;
+        mt.Revenue_Target__c                 = tt.Revenue_Target__c;
+        mt.Volumne_Target__c                 = tt.Volumne_Target__c;
         upsert mt;
     }
 
@@ -969,10 +985,13 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
 
         Decimal targetRev = zt.Revenue_Target__c != null ? zt.Revenue_Target__c : 0;
         Decimal targetVol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
+        if (targetRev == 0 && targetVol == 0) return;
+
         Decimal splitRev  = (targetRev / territories.size()).setScale(2);
-        Decimal splitVol  = (targetVol / territories.size()).setScale(2);
+        Decimal splitVol  = wholeNum(targetVol / territories.size());
 
         List<Territory_Target__c> ttList = new List<Territory_Target__c>();
+        List<Id> territoryIds = new List<Id>();
         for (Territory__c t : territories) {
             Territory_Target__c tt              = fetchOrNewTerritoryTarget(t.Id, period, zt.Period_Label__c);
             tt.Zone_Target__c                   = zt.Id;
@@ -981,8 +1000,21 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             tt.Revenue_Target__c                = splitRev;
             tt.Volumne_Target__c                 = splitVol;
             ttList.add(tt);
+            territoryIds.add(t.Id);
         }
-        upsert ttList;
+        // Distribution assigns territory AOP directly; suppress the trigger cascade
+        // so it does not ripple up to Zone AOP or down to Member targets.
+        TargetUpdateCascadeService.suppressUpCascade   = true;
+        TargetUpdateCascadeService.suppressDownCascade = true;
+        try {
+            upsert ttList;
+            for (Integer i = 0; i < ttList.size(); i++) {
+                upsertTerritoryTsmDesiredMemberTarget(ttList[i], territoryIds[i], period);
+            }
+        } finally {
+            TargetUpdateCascadeService.suppressUpCascade   = false;
+            TargetUpdateCascadeService.suppressDownCascade = false;
+        }
     }
 
     private static void distributeZoneDesiredCustom(
@@ -997,11 +1029,13 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
         Decimal targetVol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
 
         List<Territory_Target__c> ttList = new List<Territory_Target__c>();
+        List<Id> territoryIds = new List<Id>();
         for (SplitEntry se : splits) {
             Decimal revenuePct  = se.revenuePct != null ? se.revenuePct : 0;
             Decimal volumePct   = se.volumePct  != null ? se.volumePct  : revenuePct;
             Decimal rev         = (targetRev * revenuePct / 100).setScale(2);
-            Decimal vol         = (targetVol * volumePct  / 100).setScale(2);
+            Decimal vol         = wholeNum(targetVol * volumePct / 100);
+            if (rev == 0 && vol == 0) continue;
 
             Territory_Target__c tt              = fetchOrNewTerritoryTarget(se.childId, period, zt.Period_Label__c);
             tt.Zone_Target__c                   = zt.Id;
@@ -1010,8 +1044,23 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             tt.Revenue_Target__c                = rev;
             tt.Volumne_Target__c                 = vol;
             ttList.add(tt);
+            territoryIds.add(se.childId);
         }
-        upsert ttList;
+        if (!ttList.isEmpty()) {
+            // Distribution assigns territory AOP directly; suppress the trigger cascade
+            // so it does not ripple up to Zone AOP or down to Member targets.
+            TargetUpdateCascadeService.suppressUpCascade   = true;
+            TargetUpdateCascadeService.suppressDownCascade = true;
+            try {
+                upsert ttList;
+                for (Integer i = 0; i < ttList.size(); i++) {
+                    upsertTerritoryTsmDesiredMemberTarget(ttList[i], territoryIds[i], period);
+                }
+            } finally {
+                TargetUpdateCascadeService.suppressUpCascade   = false;
+                TargetUpdateCascadeService.suppressDownCascade = false;
+            }
+        }
     }
 
     private static Id getTerritoryTsmId(Id territoryId) {
@@ -1020,6 +1069,44 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             SELECT TSM__c FROM Territory__c WHERE Id = :territoryId LIMIT 1
         ];
         return territories.isEmpty() ? null : territories[0].TSM__c;
+    }
+
+    private static Id getZoneManagerId(Id zoneId) {
+        if (zoneId == null) return null;
+        List<Zone__c> zones = [
+            SELECT Zone_Manager__c FROM Zone__c WHERE Id = :zoneId LIMIT 1
+        ];
+        return zones.isEmpty() ? null : zones[0].Zone_Manager__c;
+    }
+
+    private static void upsertZoneManagerMemberTarget(Zone_Target__c zt, Id zoneId, String period) {
+        Id zmId = getZoneManagerId(zoneId);
+        if (zmId == null) return;
+
+        Decimal rev = zt.Revenue_Target__c != null ? zt.Revenue_Target__c : 0;
+        Decimal vol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
+        if (rev == 0 && vol == 0) return;
+
+        Member_Target__c mt                  = fetchOrNewMemberTarget(zmId, period, zt.Period_Label__c);
+        mt.AOP_Revenue_Target_in_Lacs__c     = rev;
+        mt.AOP_Volume_Target_Tons__c          = vol;
+        mt.Revenue_Target__c                 = rev;
+        mt.Volumne_Target__c                 = vol;
+        upsert mt;
+    }
+
+    private static void upsertZoneManagerDesiredMemberTarget(Zone_Target__c zt, Id zoneId, String period) {
+        Id zmId = getZoneManagerId(zoneId);
+        if (zmId == null) return;
+
+        Decimal rev = zt.Revenue_Target__c != null ? zt.Revenue_Target__c : 0;
+        Decimal vol = zt.Volumne_Target__c  != null ? zt.Volumne_Target__c  : 0;
+        if (rev == 0 && vol == 0) return;
+
+        Member_Target__c mt                  = fetchOrNewMemberTarget(zmId, period, zt.Period_Label__c);
+        mt.Revenue_Target__c                 = rev;
+        mt.Volumne_Target__c                 = vol;
+        upsert mt;
     }
 
     private static List<Team_Member__c> getDistributableMembersForTerritory(Id territoryId) {
@@ -1068,9 +1155,9 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
             String fullLabel                    = buildLabel(pr.label, p.year);
             Member_Target__c mt                 = fetchOrNewMemberTarget(p.recordId, p.period, fullLabel);
             mt.AOP_Revenue_Target_in_Lacs__c    = pr.revenue;
-            mt.AOP_Volume_Target_Tons__c         = pr.volume != null ? pr.volume : 0;
+            mt.AOP_Volume_Target_Tons__c         = wholeNum(pr.volume);
             mt.Revenue_Target__c                = pr.revenue;
-            mt.Volumne_Target__c                 = pr.volume != null ? pr.volume : 0;
+            mt.Volumne_Target__c                 = wholeNum(pr.volume);
             toUpsert.add(mt);
         }
         upsert toUpsert;

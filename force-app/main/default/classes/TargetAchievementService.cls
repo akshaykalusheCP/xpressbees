@@ -35,6 +35,7 @@ public with sharing class TargetAchievementService {
         rollupAccountToMember();
         refreshMemberAttainment();
         rollupTerritoryAchievements();
+        rollupAchievementsToTSM();
         rollupZoneAchievements();
 
         Long elapsed = System.currentTimeMillis() - t0;
@@ -349,6 +350,104 @@ public with sharing class TargetAchievementService {
         }
 
         log('TERRITORY ROLLUP — END');
+        log(SEP_SM);
+    }
+
+    // =================================================
+    // TSM ACHIEVEMENT ROLLUP
+    // =================================================
+    // The TSM owns the territory's numbers, so their Member_Target__c mirrors
+    // the territory achievement. The dashboard compensates by using territory
+    // overall figures (not member-row sums) for team-level KPIs.
+
+    private static void rollupAchievementsToTSM() {
+
+        log(SEP_SM);
+        log('TSM ACHIEVEMENT ROLLUP — START');
+        log(SEP_SM);
+
+        // Find territories that have a TSM
+        List<Territory__c> territories = [
+            SELECT Id, TSM__c
+            FROM Territory__c
+            WHERE TSM__c != null
+        ];
+
+        if (territories.isEmpty()) {
+            log('[TSM] No territories with TSM found');
+            log('TSM ACHIEVEMENT ROLLUP — END');
+            log(SEP_SM);
+            return;
+        }
+
+        Map<Id, Id> territoryToTsm = new Map<Id, Id>();
+        Set<Id> tsmIds = new Set<Id>();
+        for (Territory__c t : territories) {
+            territoryToTsm.put(t.Id, t.TSM__c);
+            tsmIds.add(t.TSM__c);
+        }
+
+        // Load Territory_Target__c records with their computed achievements
+        Map<Id, Territory_Target__c> ttById = new Map<Id, Territory_Target__c>([
+            SELECT Id, Territory__c, Revenue_Achievement__c, Volumne_Achievement__c
+            FROM Territory_Target__c
+            WHERE Territory__c IN :territoryToTsm.keySet()
+        ]);
+
+        if (ttById.isEmpty()) {
+            log('[TSM] No territory targets found for TSM territories');
+            log('TSM ACHIEVEMENT ROLLUP — END');
+            log(SEP_SM);
+            return;
+        }
+
+        // Load TSM Member_Target__c records linked to those Territory_Target__c records
+        List<Member_Target__c> tsmMemberTargets = [
+            SELECT Id, Team_Member__c, Territory_Target__c,
+                   Revenue_Target__c, Volumne_Target__c,
+                   Achieved_Revenue__c, Achieved_Volume__c
+            FROM Member_Target__c
+            WHERE Territory_Target__c IN :ttById.keySet()
+            AND Team_Member__c IN :tsmIds
+        ];
+
+        if (tsmMemberTargets.isEmpty()) {
+            log('[TSM] No TSM member targets linked to territory targets');
+            log('TSM ACHIEVEMENT ROLLUP — END');
+            log(SEP_SM);
+            return;
+        }
+
+        List<Member_Target__c> updates = new List<Member_Target__c>();
+        for (Member_Target__c mt : tsmMemberTargets) {
+            Territory_Target__c tt = ttById.get(mt.Territory_Target__c);
+            if (tt == null) continue;
+
+            Decimal rev = tt.Revenue_Achievement__c != null ? tt.Revenue_Achievement__c : 0;
+            Decimal vol = tt.Volumne_Achievement__c  != null ? tt.Volumne_Achievement__c  : 0;
+
+            mt.Achieved_Revenue__c   = rev;
+            mt.Achieved_Volume__c    = vol;
+            mt.Revenue_Attainment__c = mt.Revenue_Target__c > 0
+                ? (rev / mt.Revenue_Target__c).setScale(4) : 0;
+            mt.Volume_Attainment__c  = mt.Volumne_Target__c > 0
+                ? (vol / mt.Volumne_Target__c).setScale(4)  : 0;
+
+            log('[TSM] UPDATE MemberTarget=' + mt.Id
+                + '  TSM=' + mt.Team_Member__c
+                + '  Rev=' + rev
+                + '  Vol=' + vol
+                + '  RevAttainment=' + mt.Revenue_Attainment__c);
+
+            updates.add(mt);
+        }
+
+        if (!updates.isEmpty()) {
+            update updates;
+            log('[TSM] ' + TICK + ' TSM member targets updated: ' + updates.size());
+        }
+
+        log('TSM ACHIEVEMENT ROLLUP — END');
         log(SEP_SM);
     }
 

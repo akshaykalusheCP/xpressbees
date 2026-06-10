@@ -328,7 +328,7 @@ private class TargetControllerCoverageTest {
         Territory__c territory = makeTerritory(zone.Id);
 
         Team_Member__c tsm = new Team_Member__c(
-            Name = 'Rahul Sharma', Territory__c = territory.Id
+            Name = 'Rahul Sharma', Territory__c = territory.Id, User__c = UserInfo.getUserId()
         );
         insert tsm;
 
@@ -336,7 +336,7 @@ private class TargetControllerCoverageTest {
         update territory;
 
         Team_Member__c directChild = new Team_Member__c(
-            Name = 'Rahul Sharma', Territory__c = territory.Id, TSM__c = tsm.Id
+            Name = 'Rahul Sharma', Territory__c = territory.Id, TSM__c = tsm.Id, User__c = UserInfo.getUserId()
         );
         insert directChild;
 
@@ -370,7 +370,7 @@ private class TargetControllerCoverageTest {
         Territory__c territory = makeTerritory(zone.Id);
 
         Team_Member__c tsm = new Team_Member__c(
-            Name = 'Rahul Sharma', Territory__c = territory.Id
+            Name = 'Rahul Sharma', Territory__c = territory.Id, User__c = UserInfo.getUserId()
         );
         insert tsm;
 
@@ -378,7 +378,7 @@ private class TargetControllerCoverageTest {
         update territory;
 
         Team_Member__c child = new Team_Member__c(
-            Name = 'Rahul Sharma', Territory__c = territory.Id, TSM__c = tsm.Id
+            Name = 'Rahul Sharma', Territory__c = territory.Id, TSM__c = tsm.Id, User__c = UserInfo.getUserId()
         );
         insert child;
 

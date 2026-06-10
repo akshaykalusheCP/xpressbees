@@ -110,6 +110,12 @@ export default class SetAccountTarget extends LightningElement {
             t => t.Period__c === 'Quarterly'
         );
 
+        const hasAnnually =
+    this.memberTargets.some(
+        t => t.Period__c === 'Annually'
+    );
+
+
     if (hasMonthly) {
 
         options.push({
@@ -125,6 +131,14 @@ export default class SetAccountTarget extends LightningElement {
             value: 'Quarterly'
         });
     }
+
+    if (hasAnnually) {
+
+    options.push({
+        label: 'Annually',
+        value: 'Annually'
+    });
+}
 
     return options;
 }
@@ -358,7 +372,7 @@ handleContinueToTable() {
         XLSX.writeFile(
 
             workbook,
-            'Account_Target_Template.xlsx'
+            'Account_List.xlsx'
         );
 
         /* eslint-enable no-undef */
@@ -871,7 +885,10 @@ console.log('Period Type =>', this.selectedPeriodType);
         periodType:
             this.selectedPeriodType,
 
-                memberTargetId: this.selectedMemberTargetId
+                memberTargetId: this.selectedMemberTargetId,
+
+                teamMemberId:
+        this.recordId
 
 
     })

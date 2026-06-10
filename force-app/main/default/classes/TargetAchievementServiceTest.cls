@@ -372,30 +372,8 @@ private class TargetAchievementServiceTest {
             'Null achieved volume should be treated as 0');
     }
 
-    @IsTest
-    static void accountTargetWithNoMemberFkIsIgnored() {
-        Account acct2 = new Account(Name = 'Orphan Account', Phone = '9876543210');
-        insert acct2;
-
-        Account_Target__c orphan = new Account_Target__c(
-            Qualified_Account__c       = acct2.Id,
-            Parent_Member_Target__c    = null,
-            Achieved_Revenue__c        = 99999,
-            Achieved_Volume_In_Tons__c = 9999
-        );
-        insert orphan;
-
-        Test.startTest();
-        TargetAchievementService.refreshAchievements();
-        Test.stopTest();
-
-        Member_Target__c result = [
-            SELECT Achieved_Revenue__c
-            FROM Member_Target__c LIMIT 1
-        ];
-        System.assertEquals(1000, result.Achieved_Revenue__c,
-            'Orphan account target should not inflate member achievement');
-    }
+    // Note: Parent_Member_Target__c is now a required field, so the orphan
+    // account-target scenario can no longer occur and is not tested.
 
     @IsTest
     static void refreshAlreadyQueuedFlagIsPublicAndSettable() {

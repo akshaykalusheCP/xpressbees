@@ -57,8 +57,16 @@ private class AchievementUploadControllerTest {
         );
         insert acc;
 
+        Member_Target__c memberTarget = new Member_Target__c(
+            Team_Member__c  = member.Id,
+            Period__c       = 'Monthly',
+            Period_Label__c = 'January-2024'
+        );
+        insert memberTarget;
+
         Account_Target__c at = new Account_Target__c(
             Qualified_Account__c       = acc.Id,
+            Parent_Member_Target__c    = memberTarget.Id,
             Period_Label__c            = 'January-2024',
             Achieved_Revenue__c        = 10,
             Achieved_Volume_In_Tons__c = 5

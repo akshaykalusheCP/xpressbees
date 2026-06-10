@@ -30,6 +30,12 @@ public with sharing class AchievementUploadController {
         @AuraEnabled public String recordId { get; set; }
     }
 
+    private class PeriodLabels {
+        String monthly;
+        String quarterly;
+        String annual;
+    }
+
     // ─── Hierarchy Dropdowns ──────────────────────────────────────────────────
 
     @AuraEnabled(cacheable=true)
@@ -83,15 +89,12 @@ public with sharing class AchievementUploadController {
 
         if (members.isEmpty()) return new List<MemberTemplateRow>();
 
-        // Map userId → Team_Member__c
         Map<Id, Team_Member__c> memberByUserId = new Map<Id, Team_Member__c>();
         for (Team_Member__c m : members) {
             if (m.User__c != null) memberByUserId.put(m.User__c, m);
         }
         if (memberByUserId.isEmpty()) return new List<MemberTemplateRow>();
 
-        // Accounts owned by those users — one template row per account
-        // Only Onboarded/Activated/Reactivated, exclude grandparent and grandchild accounts
         List<Account> accounts = [
             SELECT Id, Name, OwnerId,
                    Account_Id__c, XB_Client_Business_Detail_ID__c, XB_Client_ID_Customer_Code__c
@@ -128,10 +131,10 @@ public with sharing class AchievementUploadController {
         if (rows == null || rows.isEmpty()) return results;
 
         // ── Collect IDs / names from incoming rows ─────────────────────────────
-        Set<Id>     directAtIds      = new Set<Id>();      // Account Target IDs
-        Set<Id>     directAccIds     = new Set<Id>();      // Account IDs
-        Set<String> xbClientAccIds   = new Set<String>();  // XB external Account_Id__c
-        Set<String> clientNames      = new Set<String>();  // Account name fallback
+        Set<Id>     directAtIds    = new Set<Id>();
+        Set<Id>     directAccIds   = new Set<Id>();
+        Set<String> xbClientAccIds = new Set<String>();
+        Set<String> clientNames    = new Set<String>();
 
         for (AchievementRow row : rows) {
             Id atId = safeId(row.accountTargetId);
@@ -144,20 +147,23 @@ public with sharing class AchievementUploadController {
             if (String.isNotBlank(row.clientName)) clientNames.add(row.clientName.trim());
         }
 
-        // ── Derive period labels so we can scope the account fallback query ────
-        Set<String> periodLabels = new Set<String>();
+        // ── Derive all period labels (monthly + quarterly + annual) ────────────
+        Set<String> allPeriodLabels = new Set<String>();
         for (AchievementRow row : rows) {
-            String p = toPeriodLabel(row.dateValue);
-            if (p != null) periodLabels.add(p);
+            PeriodLabels pl = parsePeriodLabels(row.dateValue);
+            if (pl != null) {
+                allPeriodLabels.add(pl.monthly);
+                allPeriodLabels.add(pl.quarterly);
+                allPeriodLabels.add(pl.annual);
+            }
         }
 
-        // ── Load Account_Target__c — two separate guarded queries ──────────────
-        // Map: AT Id → AT record
+        // ── Load Account_Target__c ─────────────────────────────────────────────
         Map<Id, Account_Target__c> atById = new Map<Id, Account_Target__c>();
-        // Map: accountId_periodLabel → AT record
-        Map<String, Account_Target__c> atByKey = new Map<String, Account_Target__c>();
+        // key: accountId_periodLabel → list of AT records (monthly, quarterly, annual can all exist)
+        Map<String, List<Account_Target__c>> atsByKey = new Map<String, List<Account_Target__c>>();
 
-        // Query 1 — by Account Target ID (new template — single precise hit)
+        // Query 1 — by Account Target ID (direct hit from new template)
         if (!directAtIds.isEmpty()) {
             for (Account_Target__c at : [
                 SELECT Id, Qualified_Account__c, Period_Label__c,
@@ -166,13 +172,11 @@ public with sharing class AchievementUploadController {
                 WHERE Id IN :directAtIds
             ]) {
                 atById.put(at.Id, at);
-                if (at.Qualified_Account__c != null && String.isNotBlank(at.Period_Label__c)) {
-                    atByKey.put(at.Qualified_Account__c + '_' + at.Period_Label__c, at);
-                }
+                addToKeyMap(atsByKey, at);
             }
         }
 
-        // Resolve XB external Account_Id__c → Salesforce Account Id (reliable, new template)
+        // Resolve XB external Account_Id__c → Salesforce Account Id
         Map<String, Id> xbAccIdToSfId = new Map<String, Id>();
         if (!xbClientAccIds.isEmpty()) {
             for (Account acc : [SELECT Id, Account_Id__c FROM Account WHERE Account_Id__c IN :xbClientAccIds]) {
@@ -182,7 +186,7 @@ public with sharing class AchievementUploadController {
             }
         }
 
-        // Resolve account names → IDs for Query 2 fallback (only used when XB ID and direct IDs are absent)
+        // Resolve account names → IDs (last-resort fallback)
         Map<String, Id> nameToAccId = new Map<String, Id>();
         if (!clientNames.isEmpty()) {
             for (Account acc : [SELECT Id, Name FROM Account WHERE Name IN :clientNames]) {
@@ -190,35 +194,34 @@ public with sharing class AchievementUploadController {
             }
         }
 
-        // Query 2 — by Account ID + Period Label (fallback when AT ID blank/old template)
+        // Query 2 — by Account ID + any period label (monthly OR quarterly OR annual)
         Set<Id> allAccIds = new Set<Id>(directAccIds);
         allAccIds.addAll(xbAccIdToSfId.values());
         allAccIds.addAll(nameToAccId.values());
 
-        if (!allAccIds.isEmpty() && !periodLabels.isEmpty()) {
+        if (!allAccIds.isEmpty() && !allPeriodLabels.isEmpty()) {
             for (Account_Target__c at : [
                 SELECT Id, Qualified_Account__c, Period_Label__c,
                        Achieved_Revenue__c, Achieved_Volume_In_Tons__c
                 FROM Account_Target__c
                 WHERE Qualified_Account__c IN :allAccIds
-                  AND Period_Label__c IN :periodLabels
+                  AND Period_Label__c IN :allPeriodLabels
             ]) {
                 if (!atById.containsKey(at.Id)) atById.put(at.Id, at);
-                if (at.Qualified_Account__c != null && String.isNotBlank(at.Period_Label__c)) {
-                    String key = at.Qualified_Account__c + '_' + at.Period_Label__c;
-                    if (!atByKey.containsKey(key)) atByKey.put(key, at);
-                }
+                addToKeyMap(atsByKey, at);
             }
         }
 
         // ── Per-row resolution ─────────────────────────────────────────────────
         Map<Id, Account_Target__c> toUpdate = new Map<Id, Account_Target__c>();
+        // parallel to results — tracks which AT IDs each row touched (for DML error reporting)
+        List<List<Id>> rowAtIds = new List<List<Id>>();
 
         for (AchievementRow row : rows) {
             UploadResult result = new UploadResult();
             results.add(result);
+            rowAtIds.add(new List<Id>());
 
-            // Basic validations
             if (String.isBlank(row.employeeCode)) {
                 result.status  = 'Error';
                 result.message = 'Employee Code is blank';
@@ -230,53 +233,60 @@ public with sharing class AchievementUploadController {
                 continue;
             }
 
-            String periodLabel = toPeriodLabel(row.dateValue);
-            if (periodLabel == null) {
+            PeriodLabels pl = parsePeriodLabels(row.dateValue);
+            if (pl == null) {
                 result.status  = 'Error';
                 result.message = 'Invalid date — expected DD/MM/YYYY';
                 continue;
             }
 
-            // Resolve Account_Target__c (3 priority levels)
-            Account_Target__c at = null;
+            List<Account_Target__c> matched = new List<Account_Target__c>();
 
-            // 1. Account Target ID (most precise — new template)
             Id atId = safeId(row.accountTargetId);
-            if (atId != null) at = atById.get(atId);
+            if (atId != null) {
+                // Direct AT ID provided — update only that specific record
+                Account_Target__c at = atById.get(atId);
+                if (at != null) matched.add(at);
+            } else {
+                // Resolve account ID then fan out across monthly / quarterly / annual
+                Id accId = resolveAccountId(row, xbAccIdToSfId, nameToAccId);
+                if (accId != null) {
+                    Account_Target__c monthly   = getFirst(atsByKey, accId + '_' + pl.monthly);
+                    Account_Target__c quarterly = getFirst(atsByKey, accId + '_' + pl.quarterly);
+                    Account_Target__c annual    = getFirst(atsByKey, accId + '_' + pl.annual);
 
-            // 2. Account ID + Period
-            if (at == null) {
-                Id accId = safeId(row.accountId);
-                if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
+                    if (monthly   != null) matched.add(monthly);
+                    // avoid adding the same record twice (edge case: same label used for both)
+                    if (quarterly != null && quarterly.Id != (monthly   != null ? monthly.Id   : null)) matched.add(quarterly);
+                    if (annual    != null && annual.Id    != (quarterly != null ? quarterly.Id : null)
+                                         && annual.Id    != (monthly   != null ? monthly.Id   : null)) matched.add(annual);
+                }
             }
 
-            // 3. XB external Account_Id__c + Period (new template — reliable unique match)
-            if (at == null && String.isNotBlank(row.xbClientAccountId)) {
-                Id accId = xbAccIdToSfId.get(row.xbClientAccountId.trim());
-                if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
-            }
-
-            // 4. Account Name + Period (last resort — ambiguous if duplicate names exist)
-            if (at == null) {
-                Id accId = nameToAccId.get(row.clientName.trim());
-                if (accId != null) at = atByKey.get(accId + '_' + periodLabel);
-            }
-
-            if (at == null) {
+            if (matched.isEmpty()) {
                 result.status  = 'Error';
-                result.message = 'No Account Target for "' + row.clientName.trim() + '" in ' + periodLabel;
+                result.message = 'No Account Target for "' + row.clientName.trim()
+                    + '" in ' + pl.monthly + ' / ' + pl.quarterly + ' / ' + pl.annual;
                 continue;
             }
 
-            // Accumulate into the DML map (multiple rows for same AT add up, including existing DB values)
-            Account_Target__c pending = toUpdate.containsKey(at.Id) ? toUpdate.get(at.Id) : at;
-            pending.Achieved_Volume_In_Tons__c  = (pending.Achieved_Volume_In_Tons__c  == null ? 0 : pending.Achieved_Volume_In_Tons__c)  + (row.salesInTons  == null ? 0 : row.salesInTons);
-            pending.Achieved_Revenue__c = (pending.Achieved_Revenue__c == null ? 0 : pending.Achieved_Revenue__c) + (row.revenueInLacs == null ? 0 : row.revenueInLacs);
-            toUpdate.put(at.Id, pending);
+            List<String> updatedPeriods = new List<String>();
+            List<Id> thisRowAtIds = rowAtIds[rowAtIds.size() - 1];
+
+            for (Account_Target__c at : matched) {
+                Account_Target__c pending = toUpdate.containsKey(at.Id) ? toUpdate.get(at.Id) : at;
+                pending.Achieved_Volume_In_Tons__c = (pending.Achieved_Volume_In_Tons__c == null ? 0 : pending.Achieved_Volume_In_Tons__c)
+                    + (row.salesInTons   == null ? 0 : row.salesInTons);
+                pending.Achieved_Revenue__c        = (pending.Achieved_Revenue__c         == null ? 0 : pending.Achieved_Revenue__c)
+                    + (row.revenueInLacs == null ? 0 : row.revenueInLacs);
+                toUpdate.put(at.Id, pending);
+                thisRowAtIds.add(at.Id);
+                updatedPeriods.add(at.Period_Label__c);
+            }
 
             result.status   = 'Pending';
-            result.recordId = at.Id;
-            result.message  = periodLabel;
+            result.recordId = thisRowAtIds[0];
+            result.message  = String.join(updatedPeriods, ', ');
         }
 
         // ── DML ───────────────────────────────────────────────────────────────
@@ -306,16 +316,22 @@ public with sharing class AchievementUploadController {
             }
         }
 
-        for (UploadResult r : results) {
-            if (r.status == 'Pending') {
-                String savedPeriod = r.message;
-                if (errorById.containsKey((Id) r.recordId)) {
-                    r.status  = 'Error';
-                    r.message = errorById.get((Id) r.recordId);
-                } else {
-                    r.status  = 'Success';
-                    r.message = 'Updated for ' + savedPeriod;
-                }
+        for (Integer i = 0; i < results.size(); i++) {
+            UploadResult r = results[i];
+            if (r.status != 'Pending') continue;
+
+            String savedPeriods = r.message;
+            List<String> errors = new List<String>();
+            for (Id id : rowAtIds[i]) {
+                if (errorById.containsKey(id)) errors.add(errorById.get(id));
+            }
+
+            if (!errors.isEmpty()) {
+                r.status  = 'Error';
+                r.message = String.join(errors, '; ');
+            } else {
+                r.status  = 'Success';
+                r.message = 'Updated for ' + savedPeriods;
             }
         }
 
@@ -333,6 +349,28 @@ public with sharing class AchievementUploadController {
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    private static Id resolveAccountId(AchievementRow row, Map<String, Id> xbAccIdToSfId, Map<String, Id> nameToAccId) {
+        Id accId = safeId(row.accountId);
+        if (accId != null) return accId;
+        if (String.isNotBlank(row.xbClientAccountId)) {
+            accId = xbAccIdToSfId.get(row.xbClientAccountId.trim());
+            if (accId != null) return accId;
+        }
+        return nameToAccId.get(String.isNotBlank(row.clientName) ? row.clientName.trim() : '');
+    }
+
+    private static void addToKeyMap(Map<String, List<Account_Target__c>> keyMap, Account_Target__c at) {
+        if (at.Qualified_Account__c == null || String.isBlank(at.Period_Label__c)) return;
+        String key = at.Qualified_Account__c + '_' + at.Period_Label__c;
+        if (!keyMap.containsKey(key)) keyMap.put(key, new List<Account_Target__c>());
+        keyMap.get(key).add(at);
+    }
+
+    private static Account_Target__c getFirst(Map<String, List<Account_Target__c>> keyMap, String key) {
+        List<Account_Target__c> ats = keyMap.get(key);
+        return (ats != null && !ats.isEmpty()) ? ats[0] : null;
+    }
+
     private static Id safeId(String s) {
         if (String.isBlank(s)) return null;
         try {
@@ -342,7 +380,7 @@ public with sharing class AchievementUploadController {
         }
     }
 
-    private static String toPeriodLabel(String dateStr) {
+    private static PeriodLabels parsePeriodLabels(String dateStr) {
         if (String.isBlank(dateStr)) return null;
         try {
             List<String> parts = dateStr.trim().split('/');
@@ -350,11 +388,18 @@ public with sharing class AchievementUploadController {
             Integer month = Integer.valueOf(parts[1]);
             Integer year  = Integer.valueOf(parts[2]);
             if (month < 1 || month > 12 || year < 2000) return null;
+
             String[] monthNames = new String[]{
                 'January','February','March','April','May','June',
                 'July','August','September','October','November','December'
             };
-            return monthNames[month - 1] + '-' + year;
+            Integer q = month <= 3 ? 1 : month <= 6 ? 2 : month <= 9 ? 3 : 4;
+
+            PeriodLabels pl = new PeriodLabels();
+            pl.monthly   = monthNames[month - 1] + '-' + year;
+            pl.quarterly = 'Q' + q + '-' + year;
+            pl.annual    = 'Annual-' + year;
+            return pl;
         } catch (Exception e) {
             return null;
         }

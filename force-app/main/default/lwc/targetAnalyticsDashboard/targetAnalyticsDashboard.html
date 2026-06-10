@@ -365,15 +365,17 @@
                                             </span>
                                         </td>
                                         <td>
-                                            <button class="drill-btn"
-                                                data-id={row.id}
-                                                data-label={row.label}
-                                                data-type={row.type}
-                                                data-tsm-name={row.tsmName}
-                                                data-tsm-id={row.tsmId}
-                                                onclick={handleDrillDown}>
-                                                Drill ›
-                                            </button>
+                                            <template if:true={row.isDrillable}>
+                                                <button class="drill-btn"
+                                                    data-id={row.id}
+                                                    data-label={row.label}
+                                                    data-type={row.type}
+                                                    data-tsm-name={row.tsmName}
+                                                    data-tsm-id={row.tsmId}
+                                                    onclick={handleDrillDown}>
+                                                    Next ›
+                                                </button>
+                                            </template>
                                         </td>
                                     </tr>
                                 </template>

@@ -20,12 +20,12 @@ const EXPECTED_COLUMNS = {
     'period': 'periodLabel',
     'revenue target (in lacs)': 'revenueTarget',
     'volume target (in tons)': 'volumeTarget',
-    'date': 'dateValue',
+    'date (dd/mm/yyyy)': 'dateValue',
     'no of awbs': 'noOfAWBs',
     'sales(in tons)': 'salesInTons',
     'sales (in tons)': 'salesInTons',
-    'revenue (in lacs)': 'revenueInLacs',
-    'revenue(in lacs)': 'revenueInLacs'
+    'revenue (in lakhs)': 'revenueInLacs',
+    'revenue(in lakhs)': 'revenueInLacs'
 };
 
 const REQUIRED_FIELDS = ['employeeCode', 'clientName', 'dateValue', 'salesInTons', 'revenueInLacs'];
@@ -382,10 +382,11 @@ export default class AchievementUploader extends LightningElement {
             'XB Client Business Detail ID',
             'XB Client ID / Customer Code',
             'Employee Code',
-            'Date',
+            'Date (DD/MM/YYYY)',
             'No of AWBs',
-            'Sales (in Tons)',
-            'Revenue (in Lacs)'
+            'Revenue (In Lakhs)',
+            'Sales (In Tons)'
+
         ];
 
         const dataRows = members.map(m => [
@@ -419,10 +420,11 @@ export default class AchievementUploader extends LightningElement {
             ['• XB Client Business Detail ID    — Pre-filled (reference only). XB business detail identifier.'],
             ['• XB Client ID / Customer Code    — Pre-filled (reference only). XB customer code.'],
             ['• Employee Code                   — Pre-filled. Do NOT modify.'],
-            ['• Date                            — Date of achievement (DD/MM/YYYY) — REQUIRED'],
+            ['• Date (DD/MM/YYYY)                            — Date of achievement (DD/MM/YYYY) — REQUIRED'],
             ['• No of AWBs                      — Number of AWBs for the day'],
-            ['• Sales (in Tons)                 — Sales volume in metric tons — REQUIRED'],
             ['• Revenue (in Lacs)               — Revenue in Lacs (₹) — REQUIRED'],
+            ['• Sales (in Tons)                 — Sales volume in metric tons — REQUIRED'],
+
             [''],
             ['Important Notes:'],
             ['• Columns marked Pre-filled must NOT be changed'],

@@ -95,6 +95,12 @@
                 <identifier>RecordCurrencyIsoCodeField</identifier>
             </fieldInstance>
         </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldItem>Record.Team_Member__c</fieldItem>
+                <identifier>RecordTeam_Member__cField</identifier>
+            </fieldInstance>
+        </itemInstances>
         <name>Facet-a5a8f5b3-7369-418a-a210-2eda13d65a06</name>
         <type>Facet</type>
     </flexiPageRegions>

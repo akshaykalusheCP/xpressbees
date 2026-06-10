@@ -5,6 +5,7 @@ import getIndiaRollup        from '@salesforce/apex/TargetAnalyticsDashboardCont
 import getZoneBreakdown      from '@salesforce/apex/TargetAnalyticsDashboardController.getZoneBreakdown';
 import getTerritoryBreakdown from '@salesforce/apex/TargetAnalyticsDashboardController.getTerritoryBreakdown';
 import getMemberBreakdown    from '@salesforce/apex/TargetAnalyticsDashboardController.getMemberBreakdown';
+import getAccountBreakdown   from '@salesforce/apex/TargetAnalyticsDashboardController.getAccountBreakdown';
 import refreshAchievements   from '@salesforce/apex/AchievementHierarchyController.refreshAchievements';
 
 const COLORS = { green: '#16a34a', amber: '#d97706', red: '#dc2626', blue: '#3b82f6' };
@@ -22,6 +23,9 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     // ── Navigation ─────────────────────────────────────────────────────────────
     @track viewLevel   = 'INDIA'; // INDIA | ZONE | TERRITORY | TSM | MEMBER
     @track breadcrumbs = [];
+    // Highest level the user may see, derived from their Title's access level
+    _rootLevel = 'INDIA';
+    _noAccess  = false;
 
     // ── Selections per level ───────────────────────────────────────────────────
     @track selectedZoneId    = null; // Zone__c ID — used for cross-period territory queries
@@ -52,11 +56,64 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             const [ctx, periods] = await Promise.all([getUserContext(), getAvailablePeriods()]);
             this.userContext = ctx;
             this.allPeriods  = periods || [];
-            this._autoSelectPeriod();
+            this._applyUserScope(ctx);
+            if (!this._noAccess) this._autoSelectPeriod();
         } catch (e) {
             this.error = this._msg(e);
         } finally {
             this.isLoading = false;
+        }
+    }
+
+    // Set the entry point of the dashboard from the user's access level.
+    // Apex enforces the same scope on every query, so this is presentation only.
+    _applyUserScope(ctx) {
+        switch (ctx?.accessLevel) {
+            case 'ZONE':
+                if (ctx.zoneId) {
+                    // Manages exactly one zone — land directly inside it
+                    this.selectedZoneId    = ctx.zoneId;
+                    this.selectedZoneLabel = ctx.zoneName;
+                    this._rootLevel = 'ZONE';
+                    this.viewLevel  = 'ZONE';
+                } else {
+                    // Manages multiple zones — India-style list scoped to their zones
+                    this._rootLevel = 'INDIA';
+                }
+                break;
+            case 'TERRITORY':
+                this.selectedTsmName = ctx.teamMemberName || null;
+                this.selectedTsmId   = ctx.teamMemberId   || null;
+                if (ctx.territoryId) {
+                    // Manages exactly one territory — land on its card
+                    this.selectedZoneId         = ctx.zoneId   || null;
+                    this.selectedZoneLabel      = ctx.zoneName || null;
+                    this.selectedTerritoryId    = ctx.territoryId;
+                    this.selectedTerritoryLabel = ctx.territoryName;
+                    this._rootLevel = 'TERRITORY';
+                    this.viewLevel  = 'TERRITORY';
+                } else {
+                    // Manages multiple territories — zone-style list scoped to them
+                    this.selectedZoneLabel = 'My Territories';
+                    this._rootLevel = 'ZONE';
+                    this.viewLevel  = 'ZONE';
+                }
+                break;
+            case 'MEMBER':
+                this.selectedMemberId = ctx.teamMemberId || null;
+                this._rootLevel = 'MEMBER';
+                this.viewLevel  = 'MEMBER';
+                if (!ctx.teamMemberId) {
+                    this._noAccess = true;
+                    this.error = 'Your user is not linked to a Team Member record. Please contact your administrator.';
+                }
+                break;
+            case 'NONE':
+                this._noAccess = true;
+                this.error = 'You do not have access to the Target Analytics Dashboard. Please contact your administrator.';
+                break;
+            default:
+                this._rootLevel = 'INDIA';
         }
     }
 
@@ -117,7 +174,8 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
             case 'TERRITORY': {
                 // Re-fetch the territory row for the new period so KPI card stays accurate
-                if (!this.isAllMode && this.selectedTerritoryId) {
+                // (All mode returns an aggregated row for the territory)
+                if (this.selectedTerritoryId) {
                     const rows = await getTerritoryBreakdown({
                         period: p, periodLabel: pl,
                         zoneId: null,
@@ -131,27 +189,55 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             }
 
             case 'TSM': {
-                // Always use territoryId + period so switching period returns correct members
-                this._rawRows = await getMemberBreakdown({
-                    period: p, periodLabel: pl,
-                    territoryId: this.selectedTerritoryId,
-                    filterMemberId: null
-                });
-                this._kpiFromRows();
+                // Always use territoryId + period so switching period returns correct members.
+                // KPI cards show the territory's OVERALL figures, not a sum of member
+                // rows — the TSM's member target mirrors the territory total, so a
+                // row sum would double-count.
+                const [members, terrRows] = await Promise.all([
+                    getMemberBreakdown({
+                        period: p, periodLabel: pl,
+                        territoryId: this.selectedTerritoryId,
+                        filterMemberId: null
+                    }),
+                    this.selectedTerritoryId
+                        ? getTerritoryBreakdown({
+                            period: p, periodLabel: pl,
+                            zoneId: null,
+                            filterTerritoryId: this.selectedTerritoryId
+                          })
+                        : Promise.resolve([])
+                ]);
+                this._rawRows = members;
+                if (terrRows.length) {
+                    this.selectedTerritoryData = terrRows[0];
+                    this.indiaKpi = this._rowToKpi(terrRows[0]);
+                } else {
+                    this._kpiFromRows();
+                }
                 break;
             }
 
             case 'MEMBER': {
                 // Re-fetch the member row for the new period so KPI card stays accurate
-                if (!this.isAllMode && this.selectedMemberId) {
-                    const rows = await getMemberBreakdown({
-                        period: p, periodLabel: pl,
-                        territoryId: null,
-                        filterMemberId: this.selectedMemberId
-                    });
+                // (All mode returns an aggregated row for the member), plus the
+                // member's account-target breakdown
+                if (this.selectedMemberId) {
+                    const [rows, accounts] = await Promise.all([
+                        getMemberBreakdown({
+                            period: p, periodLabel: pl,
+                            territoryId: null,
+                            filterMemberId: this.selectedMemberId
+                        }),
+                        getAccountBreakdown({
+                            period: p, periodLabel: pl,
+                            memberId: this.selectedMemberId
+                        })
+                    ]);
                     if (rows.length) this.selectedMemberData = rows[0];
+                    this._rawRows = accounts;
+                } else {
+                    this._rawRows = [];
                 }
-                this._rawRows = [];
                 this.indiaKpi = this.selectedMemberData ? this._rowToKpi(this.selectedMemberData) : null;
                 break;
             }
@@ -223,8 +309,9 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     // ─── Navigation Getters ────────────────────────────────────────────────────
 
-    get hasBreadcrumbs()  { return this.viewLevel !== 'INDIA'; }
-    get showBackButton()  { return this.viewLevel !== 'INDIA'; }
+    get _rootIdx()        { return LEVELS.indexOf(this._rootLevel); }
+    get hasBreadcrumbs()  { return LEVELS.indexOf(this.viewLevel) > this._rootIdx; }
+    get showBackButton()  { return LEVELS.indexOf(this.viewLevel) > this._rootIdx; }
 
     get backLabel() {
         const map = { ZONE: '← India', TERRITORY: '← ' + (this.selectedZoneLabel || 'Zone'), TSM: '← ' + (this.selectedTerritoryLabel || 'Territory'), MEMBER: '← ' + (this.selectedTsmName || 'TSM') + ' Team' };
@@ -233,7 +320,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     get currentPageTitle() {
         switch (this.viewLevel) {
-            case 'INDIA':     return 'India Overview';
+            case 'INDIA':     return this.userContext?.accessLevel === 'ZONE' ? 'My Zones' : 'India Overview';
             case 'ZONE':      return this.selectedZoneLabel         || 'Zone';
             case 'TERRITORY': return this.selectedTerritoryLabel    || 'Territory';
             case 'TSM':       return (this.selectedTsmName || 'TSM') + ' — Team';
@@ -242,14 +329,23 @@ export default class TargetAnalyticsDashboard extends LightningElement {
         }
     }
 
+    // On the scoped multi-zone/multi-territory list views the page layout is one
+    // structural level above the user's access — badge their access level instead
+    get _effectiveLevel() {
+        const access = this.userContext?.accessLevel;
+        if (this.viewLevel === 'INDIA' && access === 'ZONE') return 'ZONE';
+        if (this.viewLevel === 'ZONE'  && access === 'TERRITORY') return 'TERRITORY';
+        return this.viewLevel;
+    }
+
     get levelLabel() {
         const map = { INDIA: 'India Level', ZONE: 'Zone Level', TERRITORY: 'Territory Level', TSM: 'TSM Level', MEMBER: 'Member Level' };
-        return map[this.viewLevel] || '';
+        return map[this._effectiveLevel] || '';
     }
 
     get levelBadgeClass() {
         const map = { INDIA: 'lvl-badge lvl-india', ZONE: 'lvl-badge lvl-zone', TERRITORY: 'lvl-badge lvl-territory', TSM: 'lvl-badge lvl-tsm', MEMBER: 'lvl-badge lvl-member' };
-        return map[this.viewLevel] || 'lvl-badge';
+        return map[this._effectiveLevel] || 'lvl-badge';
     }
 
     get adminDisplayName() {
@@ -259,14 +355,14 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     // ─── Layout visibility ─────────────────────────────────────────────────────
 
-    get showTable()         { return ['INDIA', 'ZONE', 'TSM'].includes(this.viewLevel) && this._rawRows.length > 0; }
+    get showTable()         { return ['INDIA', 'ZONE', 'TSM', 'MEMBER'].includes(this.viewLevel) && this._rawRows.length > 0; }
     get showTerritoryCard() { return this.viewLevel === 'TERRITORY' && !!this.selectedTerritoryData; }
     get showTsmHeader()     { return this.viewLevel === 'TSM'; }
     get showMemberCard()    { return this.viewLevel === 'MEMBER' && !!this.selectedMemberData; }
     get showTsmCol()        { return this.viewLevel === 'ZONE'; }
 
     get tableTitle() {
-        const map = { INDIA: 'Zone-wise Breakdown', ZONE: 'Territory-wise Breakdown', TSM: 'Team Member Breakdown' };
+        const map = { INDIA: 'Zone-wise Breakdown', ZONE: 'Territory-wise Breakdown', TSM: 'Team Member Breakdown', MEMBER: 'Account-wise Breakdown' };
         return map[this.viewLevel] || '';
     }
 
@@ -370,7 +466,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
             const vp = Math.min(r.volumeAttainment  || 0, 100);
             return {
                 ...r,
-                isDrillable:    true,
+                isDrillable:    r.type !== 'ACCOUNT',
                 rowClass:       rp < 70 ? 'row-low' : '',
                 rowIcon:        this._rowIcon(r.type),
                 revAttainClass: this._cls(rp),
@@ -413,7 +509,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     handleGoBack() {
         const prev = { ZONE: 'INDIA', TERRITORY: 'ZONE', TSM: 'TERRITORY', MEMBER: 'TSM' };
         const target = prev[this.viewLevel];
-        if (!target) return;
+        if (!target || LEVELS.indexOf(target) < this._rootIdx) return;
         // Reuse breadcrumb click logic by simulating the parent level
         switch (target) {
             case 'INDIA':
@@ -430,18 +526,18 @@ export default class TargetAnalyticsDashboard extends LightningElement {
                 break;
             case 'TERRITORY':
                 this._clearFrom('TERRITORY');
-                this.breadcrumbs = [
+                this._setCrumbs([
                     { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
-                ];
+                ]);
                 this.viewLevel = 'TERRITORY';
                 this._drillFetch();
                 break;
             case 'TSM':
                 this._clearFrom('TSM');
-                this.breadcrumbs = [
+                this._setCrumbs([
                     { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
                     { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
-                ];
+                ]);
                 this.viewLevel = 'TSM';
                 this._drillFetch();
                 break;
@@ -470,6 +566,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
     handleDrillDown(event) {
         const { id, label, type, tsmName, tsmId } = event.currentTarget.dataset;
+        if (type === 'ACCOUNT') return; // leaf level — nothing below accounts
         const rowData = this._rawRows.find(r => r.id === id) || null;
 
         if (type === 'ZONE') {
@@ -482,9 +579,9 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
         } else if (type === 'TERRITORY') {
             this._clearFrom('TERRITORY');
-            this.breadcrumbs = [
+            this._setCrumbs([
                 { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
-            ];
+            ]);
             this.selectedTerritoryId   = rowData?.territoryId || id;
             this.selectedTerritoryLabel = label;
             this.selectedTerritoryData  = rowData;
@@ -494,11 +591,11 @@ export default class TargetAnalyticsDashboard extends LightningElement {
 
         } else if (type === 'MEMBER') {
             this._clearFrom('MEMBER');
-            this.breadcrumbs = [
+            this._setCrumbs([
                 { key: 'zone',      label: this.selectedZoneLabel,        level: 'ZONE' },
                 { key: 'territory', label: this.selectedTerritoryLabel,   level: 'TERRITORY' },
                 { key: 'tsm',       label: this.selectedTsmName || 'TSM', level: 'TSM' }
-            ];
+            ]);
             this.selectedMemberId   = rowData?.memberId || id;
             this.selectedMemberData = rowData;
             this.viewLevel = 'MEMBER';
@@ -510,10 +607,10 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     // Called from Territory card "View TSM Team →" button
     handleViewTSMTeam() {
         this._clearFrom('TSM');
-        this.breadcrumbs = [
+        this._setCrumbs([
             { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
             { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
-        ];
+        ]);
         this.viewLevel = 'TSM';
         this._drillFetch();
     }
@@ -521,6 +618,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     handleBreadcrumbClick(event) {
         event.preventDefault();
         const { level } = event.currentTarget.dataset;
+        if (LEVELS.indexOf(level) < this._rootIdx) return;
 
         switch (level) {
             case 'INDIA':
@@ -535,17 +633,17 @@ export default class TargetAnalyticsDashboard extends LightningElement {
                 break;
             case 'TERRITORY':
                 this._clearFrom('TERRITORY');
-                this.breadcrumbs = [
+                this._setCrumbs([
                     { key: 'zone', label: this.selectedZoneLabel, level: 'ZONE' }
-                ];
+                ]);
                 this.viewLevel = 'TERRITORY';
                 break;
             case 'TSM':
                 this._clearFrom('TSM');
-                this.breadcrumbs = [
+                this._setCrumbs([
                     { key: 'zone',      label: this.selectedZoneLabel,      level: 'ZONE' },
                     { key: 'territory', label: this.selectedTerritoryLabel, level: 'TERRITORY' }
-                ];
+                ]);
                 this.viewLevel = 'TSM';
                 break;
             default: break;
@@ -569,6 +667,11 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     handleDismissError() { this.error = null; }
 
     // ─── Private Helpers ───────────────────────────────────────────────────────
+
+    // Drop crumbs above the user's root level so they can't navigate out of scope
+    _setCrumbs(crumbs) {
+        this.breadcrumbs = crumbs.filter(c => LEVELS.indexOf(c.level) >= this._rootIdx);
+    }
 
     // Clear all state BELOW (not including) a given level
     _clearFrom(level) {
@@ -605,7 +708,7 @@ export default class TargetAnalyticsDashboard extends LightningElement {
     }
 
     _rowIcon(type) {
-        const map = { ZONE: 'utility:location', TERRITORY: 'utility:map', MEMBER: 'utility:user' };
+        const map = { ZONE: 'utility:location', TERRITORY: 'utility:map', MEMBER: 'utility:user', ACCOUNT: 'utility:company' };
         return map[type] || 'utility:record';
     }
 

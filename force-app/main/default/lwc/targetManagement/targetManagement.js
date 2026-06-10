@@ -543,7 +543,7 @@ export default class TargetManagement extends LightningElement {
                     ? 'Targets distributed to territories successfully!'
                     : 'Targets distributed to members successfully!');
                 this.distSelectedLabels = [];
-                this.refreshDistSplitAmounts();
+                this.loadDistributionContext();
             })
             .catch(err => { this.toast('error', err?.body?.message || 'Distribution failed.'); })
             .finally(() => { this.saving = false; });
@@ -832,7 +832,14 @@ export default class TargetManagement extends LightningElement {
     executeSave(payload) {
         this.saving = true;
         saveTarget({ payloadJson: JSON.stringify(payload) })
-            .then(() => { this.toast('success', 'Target saved and cascaded successfully!'); this.resetForm(); })
+            .then(() => {
+                this.toast('success', 'Target saved and cascaded successfully!');
+                if (this.zoneRecordMode) {
+                    this.loadDistributionContext();
+                } else {
+                    this.resetForm();
+                }
+            })
             .catch(err => { this.toast('error', err?.body?.message || 'Save failed.'); })
             .finally(() => { this.saving = false; });
     }

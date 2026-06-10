@@ -119,7 +119,8 @@ LIMIT 2000
         List<AccountTargetInput> targets,
         String                   periodLabel,
         String                   periodType,
-         Id memberTargetId
+         Id memberTargetId,    Id teamMemberId
+
     ) {
 
 
@@ -185,6 +186,7 @@ LIMIT 2000
                     rec.Period_Label__c         = periodLabel;
                 }
     rec.Parent_Member_Target__c = memberTargetId;
+    rec.Team_Member__c = teamMemberId;
 
                 rec.Revenue_Target__c = t.revenueTarget;
                 rec.Volume_Target__c  = t.volumeTarget;
