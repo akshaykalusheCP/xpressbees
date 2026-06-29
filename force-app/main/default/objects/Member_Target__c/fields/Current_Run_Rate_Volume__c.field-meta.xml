@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Current_Run_Rate_Volume__c</fullName>
+    <externalId>false</externalId>
+    <formula>IF(
+  AND(
+    NOT(ISBLANK(Period_Label__c)),
+    LEFT(Period_Label__c, FIND("-", Period_Label__c) - 1) = CASE(MONTH(TODAY()), 1,"January",2,"February",3,"March",4,"April",5,"May",6,"June",7,"July",8,"August",9,"September",10,"October",11,"November",12,"December",""),
+    VALUE(MID(Period_Label__c, FIND("-", Period_Label__c) + 1, 4)) = YEAR(TODAY())
+  ),
+  Achieved_Volume__c / DAY(TODAY()),
+  0
+)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Current Run Rate Volume</label>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Number</type>
+</CustomField>

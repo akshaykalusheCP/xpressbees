@@ -1,0 +1,70 @@
+<template>
+    <div class="slds-form-element">
+        
+        <!-- Label matching SLDS native style -->
+        <span class="slds-form-element__label slds-truncate field-label">
+            Registered Name
+        </span>
+
+        <div class="slds-form-element__control" style="position: relative;">
+            
+            <!-- Input matching native SLDS field -->
+            <input
+                type="text"
+                class="slds-input native-input"
+                value={inputValue}
+                placeholder=""
+                oninput={handleInput}
+                onblur={handleBlur}
+                autocomplete="off"/>
+
+            <!-- Edit pencil icon like other fields -->
+            <lightning-icon
+                icon-name="utility:edit"
+                size="x-small"
+                class="edit-icon">
+            </lightning-icon>
+
+            <!-- Suggestion Dropdown -->
+            <template if:true={showSuggestions}>
+                <div class="suggestions-box">
+
+                    <template if:true={isLoading}>
+                        <div class="suggestion-item">
+                            <lightning-spinner
+                                size="x-small"
+                                alternative-text="Searching">
+                            </lightning-spinner>
+                            &nbsp;&nbsp; Searching...
+                        </div>
+                    </template>
+
+                    <template if:false={isLoading}>
+                        <template if:true={hasSuggestions}>
+                            <template for:each={suggestions} for:item="acc">
+                                <div
+                                    key={acc.Id}
+                                    class="suggestion-item"
+                                    data-id={acc.Id}
+                                    data-name={acc.Name}
+                                    onmousedown={handleSelect}>
+                                    <lightning-icon
+                                        icon-name="standard:account"
+                                        size="x-small">
+                                    </lightning-icon>
+                                    &nbsp; {acc.Name}
+                                </div>
+                            </template>
+                        </template>
+                        <template if:false={hasSuggestions}>
+                            <div class="suggestion-item no-result">
+                                No matching accounts found
+                            </div>
+                        </template>
+                    </template>
+
+                </div>
+            </template>
+        </div>
+    </div>
+</template>

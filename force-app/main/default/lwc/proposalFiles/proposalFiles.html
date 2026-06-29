@@ -1,0 +1,13 @@
+<template>
+    <lightning-card title="Files" icon-name="standard:document">
+        <template for:each={filesList} for:item="file">
+    <div key={file.value} class="slds-box">
+    <a href="javascript:void(0);" class="file-link" data-id={file.value} onclick={previewHandler}>{file.label}</a>
+<div>
+    {file.CreatedDate}&nbsp;&#x2022;&nbsp;{file.ContentSize}B&nbsp;&#x2022;&nbsp;{file.FileExtension}
+</div>
+    </div>
+   </template>
+    </lightning-card>
+
+</template>

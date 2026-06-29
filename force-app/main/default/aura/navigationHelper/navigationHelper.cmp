@@ -1,0 +1,10 @@
+<aura:component implements="force:appHostable,flexipage:availableForAllPageTypes,flexipage:availableForRecordHome,force:hasRecordId,force:lightningQuickAction,lightning:isUrlAddressable" access="global">
+    <aura:attribute type="Map" name="selectedServiceData" />
+    <aura:attribute type="String" name="templateforwhom" />
+    <aura:attribute type="String" name="selectedValuesServiceType" />
+    <aura:handler name="init" value="{!this}" action="{!c.init}"/>    
+    <div class="slds-card">
+        <c:conditionSelection selectedServiceDataFromLWC="{!v.selectedServiceData}" templateforwhomFromLWC="{!v.templateforwhom}" 
+                              selectedValuesServiceTypeFromLWC ="{!v.selectedValuesServiceType}"></c:conditionSelection>
+    </div>
+</aura:component>

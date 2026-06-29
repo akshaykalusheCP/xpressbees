@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Block_Manual_Win_Stage</fullName>
+    <active>true</active>
+    <errorConditionFormula>AND(
+    ISPICKVAL(Status, &quot;Win&quot;),
+    NOT(IsConverted),
+    NOT(ISPICKVAL(PRIORVALUE(Status), &quot;Win&quot;))
+)</errorConditionFormula>
+    <errorMessage>You can not manually move the lead to Win stage. Make sure the Proposal is approved first. Once approved, the Convert button will be visible for conversion.</errorMessage>
+</ValidationRule>

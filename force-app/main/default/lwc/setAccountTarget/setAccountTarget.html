@@ -1,0 +1,591 @@
+<template>
+
+    <div style="
+        height: 100%;
+        overflow: hidden;
+background:#f3f3f3;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Segoe UI', sans-serif;
+        gap: 0;
+    ">
+
+        <!-- ===================================================== -->
+        <!-- LANDING SCREEN -->
+        <!-- ===================================================== -->
+
+        <template if:true={showLanding}>
+
+    <div style="
+       width:100%;
+    max-width:700px;
+    padding:2rem;
+    text-align:center;
+    ">
+
+        <h2 style="
+            font-size:1.75rem;
+    font-weight:700;
+    margin-bottom:2rem;
+    color:#181818;
+    text-align:center;
+        ">
+            Account Target Setter
+        </h2>
+
+      <div style="
+    margin-bottom:2rem;
+    text-align:center;
+">
+
+    <div style="
+        font-size:0.85rem;
+        color:#706e6b;
+        margin-bottom:0.35rem;
+    ">
+        Team Member
+    </div>
+    
+
+    <div style="
+        font-size:1.35rem;
+        font-weight:700;
+        color:#181818;
+    ">
+        {teamMemberName}
+    </div>
+<template if:true={noTargetMessage}>
+    <div style="
+        background:#fff7e6;
+        border:1px solid #f5c26b;
+        color:#8a6d3b;
+        padding:1rem;
+        border-radius:8px;
+        margin-bottom:1.5rem;
+        text-align:center;
+        font-weight:600;
+    ">
+        {noTargetMessage}
+    </div>
+</template>
+</div>
+
+        <template if:true={isLoading}>
+            <lightning-spinner
+                alternative-text="Loading"
+                size="medium">
+            </lightning-spinner>
+        </template>
+
+        <template if:true={errorMessage}>
+
+            <div style="
+                background:#fef1ee;
+                color:#c23934;
+                padding:0.75rem;
+                border-radius:6px;
+                margin-bottom:1rem;
+            ">
+                {errorMessage}
+            </div>
+
+        </template>
+<div style="
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:1rem;
+    margin-top:2rem;
+">
+
+            <lightning-button
+                label="Download Account List"
+                variant="neutral"
+                onclick={handleDownload}
+                disabled={disableActions}>
+            </lightning-button>
+
+            <span style="
+                color:#706e6b;
+                font-weight:600;
+            ">
+                OR
+            </span>
+
+            <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onchange={handleFileUpload}
+                disabled={isLoading}
+                class="hiddenFileInput"
+                style="display:none;" />
+
+            <lightning-button
+                label="Upload Account List"
+                variant="brand"
+                onclick={openFilePicker}
+                disabled={disableActions}>
+            </lightning-button>
+
+        </div>
+
+     <div style="
+    margin-top:1.5rem;
+    text-align:center;
+    color:#706e6b;
+    font-size:0.85rem;
+">
+            Supported Format: Excel (.xlsx)
+        </div>
+
+    </div>
+
+</template>
+
+        <!-- ===================================================== -->
+<!-- TARGET SELECTION SCREEN -->
+<!-- ===================================================== -->
+
+<template if:true={showTargetSelection}>
+
+    <div style="
+        width:100%;
+        max-width:650px;
+        margin:0 auto;
+        padding:2rem;
+    ">
+
+        <h2 style="
+            font-size:2rem;
+            font-weight:700;
+            text-align:center;
+            margin-bottom:0.5rem;
+            color:#111827;
+        ">
+            Select Target Period
+        </h2>
+
+        <p style="
+            text-align:center;
+            color:#6b7280;
+            margin-bottom:2rem;
+        ">
+            Choose the target period for account target distribution.
+        </p>
+
+        <lightning-combobox
+    label="Period"
+    value={selectedPeriodType}
+    options={periodTypeOptions}
+    onchange={handlePeriodTypeChange}
+    placeholder="Select Period">
+</lightning-combobox>
+
+        <template if:true={availablePeriods.length}>
+
+            <div style="margin-top:1.5rem;">
+
+                <lightning-combobox
+                    label="Available Assigned Period"
+                    value={selectedMemberTargetId}
+                    options={availablePeriods}
+                    onchange={handlePeriodChange}>
+                </lightning-combobox>
+
+            </div>
+
+        </template>
+
+        <template if:true={selectedPeriodLabel}>
+
+            <div style="
+                margin-top:1.5rem;
+                background:#f4f6f9;
+                border:1px solid #d8dde6;
+                border-radius:8px;
+                padding:1rem;
+            ">
+
+                <div style="
+                    font-size:1rem;
+                    font-weight:700;
+                    margin-bottom:1rem;
+                ">
+                    Assigned Target
+                </div>
+
+                <div style="margin-bottom:0.5rem;">
+                    <strong>Period:</strong>
+                    {selectedPeriodLabel}
+                </div>
+
+                <div style="margin-bottom:0.5rem;">
+                    <strong>Revenue Target:</strong>
+                    {selectedRevenueCap}
+                </div>
+
+                <div>
+                    <strong>Volume Target:</strong>
+                    {selectedVolumeCap}
+                </div>
+
+            </div>
+
+        </template>
+
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-top:2rem;
+        ">
+
+            <lightning-button
+                label="Back"
+                variant="neutral"
+                onclick={handleBackToLanding}>
+            </lightning-button>
+
+            <lightning-button
+                label="Continue"
+                variant="brand"
+                onclick={handleContinueToTable}
+                disabled={disableContinue}>
+            </lightning-button>
+
+        </div>
+
+    </div>
+
+</template>
+
+    
+
+        <!-- ===================================================== -->
+        <!-- REVIEW SCREEN -->
+        <!-- ===================================================== -->
+
+       <template if:true={showTable}>
+
+    <div style="
+        width:100%;
+        max-width:960px;
+        padding:1.4rem;
+        display:flex;
+        flex-direction:column;
+        height:100%;
+    ">
+
+        <!-- HEADER -->
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:1.5rem;
+        ">
+
+            <h2 style="
+                font-size:1.5rem;
+                font-weight:700;
+                margin:0;
+            ">
+                Review Targets
+            </h2>
+
+            <span style="
+                background:#eff6ff;
+                color:#2563eb;
+                padding:0.5rem 1rem;
+                border-radius:999px;
+                font-weight:700;
+            ">
+                {parsedAccounts.length} Accounts
+            </span>
+
+        </div>
+
+        <!-- FILE INFO -->
+        <div style="
+            margin-bottom:1.5rem;
+            background:#f8fafc;
+            border-radius:12px;
+            padding:1rem 1.2rem;
+            display:flex;
+            align-items:center;
+            gap:0.8rem;
+        ">
+
+            <div style="
+                width:42px;
+                height:42px;
+                border-radius:8px;
+                background:#dbeafe;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                font-size:1.1rem;
+            ">
+                📄
+            </div>
+
+            <div>
+
+                <div style="
+                    font-size:0.75rem;
+                    font-weight:700;
+                    color:#64748b;
+                    margin-bottom:0.15rem;
+                ">
+                    ATTACHED FILE
+                </div>
+
+                <div style="
+                    font-size:1rem;
+                    font-weight:600;
+                ">
+                    {uploadedFileName}
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- TARGET INFO -->
+        <div style="
+            margin-bottom:1.5rem;
+            background:#eff6ff;
+            border-radius:12px;
+            padding:1rem;
+        ">
+
+            <div><b>Period:</b> {selectedPeriodLabel}</div>
+
+            <div><b>Revenue Cap:</b> {selectedRevenueCap}</div>
+
+            <div><b>Volume Cap:</b> {selectedVolumeCap}</div>
+
+        </div>
+
+        <!-- TABLE -->
+        <div style="
+            flex:1;
+            overflow-y:auto;
+            min-height:0;
+            border:1px solid #e5e7eb;
+            border-radius:8px;
+            max-height:380px;
+        ">
+
+            <table style="
+                width:100%;
+                border-collapse:collapse;
+            ">
+
+                <thead>
+
+                    <tr style="
+                        background:#f8fafc;
+                    ">
+
+                       <th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client Business Account ID
+</th>
+
+<th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client ID / Customer Code
+</th>
+
+<th style="
+    padding:1rem;
+    text-align:left;
+    position:sticky;
+    top:0;
+    background:#f8fafc;
+    z-index:5;
+">
+    XB Client Business Detail ID
+</th>
+
+
+
+                        <th style="
+                            padding:1rem;
+                            text-align:left;
+                            position:sticky;
+                            top:0;
+                            background:#f8fafc;
+                            z-index:5;
+                        ">
+Client Name (Qualified Account)                        </th>
+
+                        <th style="
+                            padding:1rem;
+                            text-align:left;
+                            position:sticky;
+                            top:0;
+                            background:#f8fafc;
+                            z-index:5;
+                        ">
+                            Revenue Target (In Lakhs)
+                        </th>
+
+                        <th style="
+                            padding:1rem;
+                            text-align:left;
+                            position:sticky;
+                            top:0;
+                            background:#f8fafc;
+                            z-index:5;
+                        ">
+                            Volume Target (In Tons)
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    <template for:each={parsedAccounts} for:item="acc">
+
+                        <tr key={acc.rowKey}>
+
+<td style="padding:1rem;">
+    {acc.XB_Account_Id}
+</td>
+
+<td style="padding:1rem;">
+    {acc.XB_Customer_Code}
+</td>
+
+<td style="padding:1rem;">
+    {acc.XB_Business_Detail_Id}
+</td>
+
+<td style="padding:1rem;">
+    {acc.Name}
+</td>
+
+                            <td style="padding:1rem;">
+
+                               <lightning-input
+    type="number"
+    step="0.01"
+    value={acc.Revenue_Target__c}
+    data-id={acc.rowKey}
+    data-field="Revenue_Target__c"
+    onchange={handleCellChange}>
+</lightning-input>
+
+                            </td>
+
+                            <td style="padding:1rem;">
+
+                                <lightning-input
+    type="number"
+    value={acc.Volume_Target__c}
+    data-id={acc.rowKey}
+    data-field="Volume_Target__c"
+    onchange={handleCellChange}>
+</lightning-input>
+
+                            </td>
+
+                        </tr>
+
+                    </template>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- BOTTOM ACTIONS -->
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-top:1.5rem;
+        ">
+
+            <lightning-button
+                label="Back"
+                onclick={handleBack}
+                variant="neutral">
+            </lightning-button>
+
+            <lightning-button
+                label="Distribute Targets"
+                variant="brand"
+                onclick={handleDistribute}>
+            </lightning-button>
+
+        </div>
+
+    </div>
+
+</template>
+
+        <!-- SUCCESS SCREEN -->
+<template if:true={showSuccessScreen}>
+
+    <div style="
+        max-width:500px;
+        margin:0 auto;
+        text-align:center;
+        padding:4rem 1rem;
+    ">
+
+        <lightning-icon
+            icon-name="utility:success"
+            size="large"
+            variant="success">
+        </lightning-icon>
+
+        <h2 style="
+            font-size:2rem;
+            font-weight:700;
+            margin-top:1rem;
+            margin-bottom:1rem;
+        ">
+             Targets Distributed Successfully!
+        </h2>
+
+        <p style="
+            color:#706e6b;
+            font-size:1rem;
+            margin-bottom:2rem;
+        ">
+            Account Targets Distributed Successfully For Period {selectedPeriodLabel}
+        </p>
+
+        <lightning-button
+            label="Done"
+            variant="brand"
+            onclick={handleClose}>
+        </lightning-button>
+
+    </div>
+
+</template>
+    </div>
+
+</template>

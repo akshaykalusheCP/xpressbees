@@ -1,0 +1,14 @@
+<template>
+    <template if:true={showTable}>
+        <lightning-card title="My Team" icon-name="standard:team_member">
+            <lightning-datatable
+                key-field="Id"
+                data={users}
+                columns={columns}
+                onrowaction={handleRowAction}
+                class="slds-m-bottom_large"
+                hide-checkbox-column>
+            </lightning-datatable>
+        </lightning-card>
+    </template>
+</template>

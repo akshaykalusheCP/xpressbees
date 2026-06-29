@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Zone_Target__c.Current_Run_Rate_Revenue__c</members>
+        <members>Zone_Target__c.Current_Run_Rate_Volume__c</members>
+        <members>Territory_Target__c.Current_Run_Rate_Revenue__c</members>
+        <members>Territory_Target__c.Current_Run_Rate_Volume__c</members>
+        <members>Member_Target__c.Current_Run_Rate_Revenue__c</members>
+        <members>Member_Target__c.Current_Run_Rate_Volume__c</members>
+        <members>Account_Target__c.Current_Run_Rate_Revenue__c</members>
+        <members>Account_Target__c.Current_Run_Rate_Volume__c</members>
+        <members>Zone_Target__c.Required_Run_Rate_Revenue__c</members>
+        <members>Zone_Target__c.Required_Run_Rate_Volume__c</members>
+        <members>Territory_Target__c.Required_Run_Rate_Revenue__c</members>
+        <members>Territory_Target__c.Required_Run_Rate_Volume__c</members>
+        <members>Member_Target__c.Required_Run_Rate_Revenue__c</members>
+        <members>Member_Target__c.Required_Run_Rate_Volume__c</members>
+        <members>Account_Target__c.Required_Run_Rate_Revenue__c</members>
+        <members>Account_Target__c.Required_Run_Rate_Volume__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>66.0</version>
+</Package>

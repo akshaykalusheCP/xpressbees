@@ -1,0 +1,23 @@
+.uploaded-files {
+    max-width: 100%;
+}
+
+.uploaded-file-row {
+    background: #ffffff;
+}
+
+.file-details {
+    min-width: 0;
+}
+
+.file-name {
+    color: var(--lwc-brandTextLink, #0176d3);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.file-name:hover,
+.file-name:focus {
+    text-decoration: underline;
+}

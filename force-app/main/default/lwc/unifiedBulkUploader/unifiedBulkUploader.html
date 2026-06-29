@@ -1,0 +1,21 @@
+<template>
+    <!-- Team Viewer Shown Outside Tabs -->
+    <div class="team-view-section slds-m-bottom_x-large">
+        <c-team-viewer onteamdataready={handleTeamData}></c-team-viewer>
+    </div>
+
+    <!-- Styled Tabset Container -->
+    <div class="tabset-container slds-p-around_large slds-grid slds-grid_align-center">
+        <lightning-tabset variant="scoped" class="custom-tabset">
+            <lightning-tab label="Projection Uploader">
+                <c-projection-bulk-uploader users={users}></c-projection-bulk-uploader>
+            </lightning-tab>
+            <lightning-tab label="Opportunity Volume Target Uploader">
+                <c-opportunity-bulk-tar-volume-uploader users={users}></c-opportunity-bulk-tar-volume-uploader>
+            </lightning-tab>
+            <lightning-tab label="NBD Target Uploader">
+                <c-parent-loader users={users}></c-parent-loader>
+            </lightning-tab>
+        </lightning-tabset>
+    </div>
+</template>

@@ -1,0 +1,80 @@
+/* Match native SLDS field label */
+.field-label {
+    font-size: 0.75rem;
+    color: #3e3e3c;
+    font-weight: 400;
+    line-height: 1.5;
+    display: block;
+    margin-bottom: 2px;
+}
+
+/* Match native SLDS input exactly */
+.native-input {
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid #dddbda;
+    border-radius: 0;
+    padding: 0 0 2px 0;
+    font-size: 0.8125rem;
+    color: #080707;
+    width: 100%;
+    box-shadow: none;
+    outline: none;
+    height: 1.875rem;
+}
+
+.native-input:focus {
+    border-bottom: 2px solid #0176d3;
+    box-shadow: none;
+    outline: none;
+    background-color: transparent;
+}
+
+/* Edit pencil icon - matches other fields */
+.edit-icon {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+:host:hover .edit-icon {
+    opacity: 1;
+}
+
+/* Dropdown box */
+.suggestions-box {
+    position: absolute;
+    z-index: 9999;
+    background: white;
+    border: 1px solid #dddbda;
+    border-radius: 4px;
+    width: 100%;
+    max-height: 180px;
+    overflow-y: auto;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    top: 100%;
+    left: 0;
+}
+
+/* Suggestion items */
+.suggestion-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.8125rem;
+    color: #080707;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #f3f2f2;
+}
+
+.suggestion-item:hover {
+    background-color: #f3f2f2;
+}
+
+.no-result {
+    color: #706e6b;
+    cursor: default;
+    font-style: italic;
+}

@@ -1,0 +1,605 @@
+<template>
+<div class="slds-clearfix slds-no-print">
+<lightning-button label="Close" variant="destructive" class="slds-float_right slds-no-print"  onclick={closeLWC}></lightning-button>
+<lightning-button label="Generate PDF" variant="brand" class="slds-float_right slds-no-print"  onclick={generatePDF}></lightning-button></div>
+<div id = "serviceTypeData"  style ="padding-left : 20px;padding-right : 20px; ">
+<lightning-card  variant="Narrow"  title="" class="slds-m-around_medium">
+
+<img style="max-length: 150px,max-width: 100px " alt="Xpressbees Logo" src={xpressbessLogo}/>
+<div class="slds-box slds-grid slds-wrap slds-m-bottom_none slds-m-left_medium">
+                              <div class="slds-col slds-size_12-of-12 slds-text-align_center">
+                                     <h1 class="slds-text-heading_medium slds-p-bottom_x-large slds-align_absolute-center slds-m-bottom_none slds-m-top_none"><strong>Quotation</strong></h1>
+                              </div>
+                              <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto;"><b>Date&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&ensp;</b></label>: {currentDateTime}
+                              </div>
+                            </div> 
+
+                            <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Client&emsp;&emsp;&emsp;&emsp;&emsp;</b></label>: {opportunityAccountName}
+                              </div>
+                            </div>
+                            <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Sales POC&emsp;&emsp;&emsp;&emsp;&emsp;</b></label>: {userName} 
+                              </div>
+                            </div> 
+                             <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller slds-form-element slds-form-element_horizontal" style="display: flex; align-items: center;">
+                                  <label class="slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.3rem;"><b>Client POC&emsp;&emsp;&ensp;</b></label>:
+                                  <div style="flex: 1;  padding-left: 10px; border: none;">
+                              <input type="text" data-id="notvisibleafterprint" placeholder="" required="" class="slds-input slds-text-align_left" style="width: 300px;" /></div>
+                              </div>
+                            </div>
+                             <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Sales POC Email&emsp;&emsp;</b></label>: {userEmail}
+                              </div>
+                            </div> 
+                           
+
+                             <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Business Unit&emsp;&ensp;</b></label>: B2C
+                              </div>
+                            </div>
+                            <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller slds-form-element slds-form-element_horizontal" style="display: flex; align-items: center; ">
+                                  <label class="slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Phone Number&emsp;&emsp;&ensp;</b></label>:
+                                  <div style="flex: 1;  padding-left: 10px;">
+                               <input type="tel" data-id="notvisibleafterprint" placeholder="" required="" class="slds-input slds-text-align_left" style="width: 200px;" /></div>
+                              </div>
+                            </div>
+
+                            <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Service&emsp;&emsp;&emsp;&emsp;&ensp;</b></label>: {selectedValuesServiceTypeFromLWC}
+                              </div>
+                            </div>
+                            <div class="slds-col slds-size_6-of-12">
+                              <div class="slds-form-element_controller">
+                                  <label class="slds-m-left_xx-small slds-form-element__label" style="flex: 0 0 auto; margin-right: 0.1rem;"><b>Validity till&emsp;&emsp;&emsp;&emsp;&ensp;</b></label>: 90 Days
+                              </div>
+                            </div> 
+       </div>
+
+
+	<table class="slds-table slds-table_bordered slds-table_col-bordered slds-m-around_medium
+             slds-table_striped slds-table_fixed-layout slds-table_resizable-cols slds-no-print" style="width:99%">
+	    <thead>
+		<tr class="slds-line-height_reset">
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Service Name">Service Name</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Service Code">Service Code</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Dom/Int">Dom/Int</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Vertical">Vertical</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="MOT">MOT</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Direction">Direction</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="TAT Catagory">TAT Catagory</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Selected Add-ons">Selected Addons</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Selected Surcharge">Selected Surcharge</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Discount">Discount</div>
+			</th>
+			<th scope="col" style="text-align:center;">
+				<div class="slds-truncate" title="Weight Group">Weight Group</div>
+			</th>
+		   </tr>
+       	</thead>
+     	<tbody>
+		<template for:each={selectedServiceData} for:item="item" for:index="index">
+			<tr key={item.id}>
+				<td data-label="Service Name">
+					<div class="slds-truncate" title={item.label}>{item.label}</div>
+				</td>
+				<td data-label="Service Code">
+					<div class="slds-truncate" title={item.ServiceCode}>{item.ServiceCode}</div>
+				</td>
+				<td data-label="Dom/Int">
+					<div class="slds-truncate" title={item.DomInt}>{item.DomInt}</div>
+				</td>
+				<td data-label="Vertical">
+					<div class="slds-truncate" title={item.Vertical}>{item.Vertical}</div>
+				</td>
+				 <td data-label="MOT">
+					<div class="slds-truncate" title={item.MOT}>{item.MOT}</div>
+				</td>
+				<td data-label="Direction">
+					<div class="slds-truncate" title={item.Direction}>{item.Direction}</div>
+				</td>
+				<td data-label="TAT Catagory">
+					<div class="slds-truncate" title={item.TATCatagory}>{item.TATCatagory}</div>
+				</td>
+				<td data-label="Selected Add-ons">
+					<div class="slds-truncate slds-cell-wrap" title={item.Addons}>{item.Addons}</div>
+				</td>
+				<td data-label="Selected Surcharge">
+					<div class="slds-truncate slds-cell-wrap" title={item.Surcharge}>{item.Surcharge}</div>
+				</td>
+				<td data-label="Discount">
+					<div class="slds-truncate" title={item.Discount}>{item.Discount}</div>
+				</td>
+				<td data-label="Weight Group ">
+					<div class="slds-truncate slds-cell-wrap" title={item.weightGroup}>{item.weightGroup}</div>
+				</td>
+			 </tr>
+	    	</template>
+	       </tbody>
+        </table> 
+
+		
+		<div>
+		<template for:each={actualTemplateDataShow} for:item="serviceItem" for:index="index">
+		<div style="padding-top: 10px;" key ={serviceItem.ServiceName}>
+	    <p class="slds-m-around_medium" style="background-color: yellow;"> <strong>Service Name   - </strong> {serviceItem.ServiceName}</p></div>	
+		   <div key={serviceItem.id} class="slds-m-around_medium">
+                    <lightning-combobox name="Template Type" label="Template Type"
+                        value={serviceItem.selectedtemplatetype} placeholder="Type Of Template" data-service = {serviceItem.ServiceName} 
+                        options={templatetypeoptions} onchange={handleChangeTemplate}>
+                    </lightning-combobox>
+                </div>
+                <template if:true={serviceItem.showZoneSelection} >
+                <div key={serviceItem.id}  id ={serviceItem.ServiceName} class="slds-m-around_medium slds-no-print">
+                    <lightning-dual-listbox name="Zones" label="Select Zones" source-label="Available"
+                        selected-label="Selected" field-level-help="Select the zones " options={zoneslist} data-service = {serviceItem.ServiceName}
+                        value={serviceItem.selectedZones} onchange={handleChangeSelectedZones} required>
+                    </lightning-dual-listbox>
+				<lightning-button  data-service = {serviceItem.ServiceName} key={serviceItem.id} variant="brand" label="Select all" 
+					 class="slds-float_left slds-m-top_none slds-p-bottom_large slds-no-print"
+					 onclick={handleClickSelectAllZones} >
+					</lightning-button>
+					</div>
+			</template>
+			
+		<template if:true={serviceItem.showRateCardCustom} >
+		<template for:each={serviceItem.Services.Addon} for:item="itemAddon" for:index="index">
+		<div key ={itemAddon.Name} id ={serviceItem.ServiceName} style="padding-top: 30px;" >
+		<table class="slds-table slds-table_bordered slds-table_col-bordered slds-m-around_medium
+             slds-table_striped slds-table_fixed-layout slds-table_resizable-cols" key ={item} style="width:99%">
+	    <thead key ={item}>
+		<tr class="slds-line-height_reset" style="background-color: #f58220;">
+			<th scope="col" style="text-align:center; width:12%" >
+				<div  title={itemAddon.Name} >{itemAddon.Name}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:12%">
+				<div  title="Condition" >Condition</div>
+			</th>
+			<th scope="col" style="text-align:left; width:48%" >
+				<select name={itemAddon.Name} data-getid={serviceItem.ServiceName} onchange ={conditionCheckOnChange} >
+    			 <option value="Equals to">Equals to</option>
+   				 <option value="Sum of">Sum of</option>
+   				 <option value="Max of">Max of</option>
+  				</select>
+			</th>
+			<th scope="col" style="text-align:center; width:12%" >
+				 <lightning-button  data-service = {serviceItem.ServiceName} data-addon = {itemAddon.Name}  
+			                  variant="brand" label="Add Condition"  class="slds-no-print"
+							  onclick={handleClickAddCondition} >
+							  </lightning-button></th>
+			<th scope="col" style="text-align:center; width:19%" >
+				 <lightning-button  data-service = {serviceItem.ServiceName} data-addon = {itemAddon.Name}  
+			                  variant="brand" label="Remove Condition" class="slds-no-print"
+							  onclick={handleClickRemoveCondition} >
+							  </lightning-button></th>
+		   </tr>
+	    </thead>
+		</table>
+		</div>
+		<template for:each={itemAddon.column} for:item="item" for:index="index">
+		<div key ={item} style="padding-bottom: 10px;">
+		<table class="slds-table slds-table_bordered slds-table_col-bordered slds-m-around_medium
+             slds-table_striped slds-table_fixed-layout slds-table_resizable-cols"  key ={item} style="width:99%">
+	    <thead key ={item}>
+		   <tr class="slds-line-height_reset">
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.Condition}>{item.Condition}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+			    <select name={itemAddon.Name} data-getid={serviceItem.ServiceName} data-key={item.Condition} onchange={flatConditionChange} 
+			          onclick={conditionSelectionFlatClicked} >
+					  <option value="Select">Select</option>
+				<template for:each={item.Slab} for:item="itemCodition" for:index="indexCondition">
+				 <option key ={itemCodition} value = {itemCodition} label={itemCodition}></option>
+				 </template>
+  				</select>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.SlabId}>{item.SlabId}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.SlabType}>{item.SlabType}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.RangeFrom}>{item.RangeFrom}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.RangeTo}>{item.RangeTo}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.RangeUnits}>{item.RangeUnits}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.Factor}>{item.Factor}</div>
+			</th>
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title={item.FactorBase}>{item.FactorBase}</div>
+			</th>
+			<template if:true={serviceItem.showLocalZone} >
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title="Local">Local</div>
+			</th></template>
+			<template if:true={serviceItem.showRegionalZone} >
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title="Regional">Regional</div>
+			</th></template>
+			<template if:true={serviceItem.showMetroZone} >
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title="Metro">Metro</div>
+			</th></template>
+			<template if:true={serviceItem.showROIZone} >
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;">
+				<div class="slds-truncate" title="ROI">ROI</div>
+			</th></template>
+			<template if:true={serviceItem.showNEJKKERZone} >
+			<th scope="col" style="text-align:center; width:7%; background-color: #f6b26b; color: black;" >
+				<div class="slds-truncate" title="NE/JK/KER">NE/JK/KER</div>
+			</th></template>
+		   </tr>
+       	</thead>
+		<tbody key ={item.Condition}>
+		<template for:each={item.conditionRow} for:item="itemRow" for:index="index">
+			<tr key={itemRow}>
+				<td >
+					<div class="slds-truncate" ></div>
+				</td>
+				<td >
+					<div class="slds-truncate"></div>
+				</td>
+				<td data-label="SlabId" >
+					<div class="slds-truncate" title={SlabId}>{itemRow.slabNumber} </div>
+				</td>
+				<template if:true={itemRow.showConditionSelection} >
+				<td data-label="Slab Type">
+        		 <select name="SlabType" class="slds-table_fixed-layout slds-table_resizable-cols" data-addon={itemAddon.Name}
+				     data-getid={serviceItem.ServiceName} key={item.Condition} data-condition={item.Condition} onclick={SlabTypeOnClick}
+				    data-slabnumber={itemRow.slabNumber} data-servicename={serviceItem.ServiceName} onchange ={SlabTypeOnChange} 
+					data-id="notvisibleafterprint">
+					<option value="Select">Select</option>
+   				    <template for:each={itemRow.SlabType} for:item="itemCoditionRow" for:index="indexConditionRow">
+					 <option key ={itemCoditionRow} value = {itemCoditionRow} label={itemCoditionRow} data-id="notvisibleafterprint"></option>
+					 </template>
+					</select>			    
+				</td>
+				</template>
+				<template if:false={itemRow.showConditionSelection} >
+				<td data-label="Slab Type">	
+					<div class="slds-truncate" title="-">-</div>	    
+				</td></template>
+				<template if:true={itemRow.showConditionSelection} >
+				<template if:true={itemRow.validateRangeInput} >
+                  <td data-label="Range From"  >
+					 <lightning-input type="number" step="0.01" data-getid={serviceItem.ServiceName}  max={serviceItem.weightGroupRangeTo}
+					  message-when-range-underflow="Enter value in range" message-when-bad-input="Enter number only" class="slds-p-bottom_large"
+					  min={serviceItem.weightGroupRangeFrom} message-when-range-overflow="Enter value in range" onblur={handleChangeRangeFrom}
+					  data-id="notvisibleafterprint"></lightning-input>
+				</td></template>
+				<template if:false={itemRow.validateRangeInput} >
+                  <td data-label="Range From"  >
+					 <lightning-input type="number" step="0.01" class="slds-p-bottom_large" ></lightning-input>
+				</td></template>
+				</template>
+				
+				<template if:false={itemRow.showConditionSelection} >
+				<td data-label="Range From">	
+					<div class="slds-truncate" title="-">-</div>	    
+				</td></template>
+				<template if:true={itemRow.showConditionSelection} >
+				<template if:true={itemRow.validateRangeInput} >
+				<td data-label="Range To" >
+					 <lightning-input type="number" step="0.01" data-getid={serviceItem.ServiceName}  max={serviceItem.weightGroupRangeTo} 
+					 message-when-range-underflow="Enter value in range" message-when-bad-input="Enter number only" class="slds-p-bottom_large"
+					 min={serviceItem.weightGroupRangeFrom} message-when-range-overflow="Enter value in range" onblur={handleChangeRangeTo}
+					 data-id="notvisibleafterprint"></lightning-input>
+				</td>
+				</template>
+				<template if:false={itemRow.validateRangeInput} >
+				<td data-label="Range To" >
+					 <lightning-input type="number" step="0.01"   class="slds-p-bottom_large"> </lightning-input>
+				</td>
+				</template>
+				</template>
+				<template if:false={itemRow.showConditionSelection} >
+				<td data-label="Range To">	
+					<div class="slds-truncate" title="-">-</div>	    
+				</td></template>
+				<template if:true={itemRow.showConditionSelection} >
+				<td data-label="Range Units">
+					<select name="RangeUnits" id="RangeUnits" value={serviceItem.unit} class="slds-table_fixed-layout slds-table_resizable-cols">
+					<template for:each={itemRow.RangeUnit} for:item="itemCoditionRangeUnit" for:index="indexConditionUnit">
+					 <option key ={itemCoditionRangeUnit} value = {itemCoditionRangeUnit} label={itemCoditionRangeUnit}
+					 data-id="notvisibleafterprint"></option>
+					 </template>
+  				    </select>
+				</td></template>
+				<template if:false={itemRow.showConditionSelection} >
+				<td data-label="Range Units">	
+					<div class="slds-truncate" title="-">-</div>	    
+				</td></template>
+				 <td data-label="Factor" style="text-align:center;" contenteditable="true" >
+					<div class="slds-truncate" ></div>
+				</td>
+				<td data-label="Factor Base" >
+					<select name="FactorBase" id="FactorBase" class="slds-table_fixed-layout slds-table_resizable-cols">
+   				    <template for:each={itemRow.FactorBase} for:item="itemCoditionFactorBase" for:index="indexConditionBase">
+					 <option key ={itemCoditionFactorBase} value = {itemCoditionFactorBase} label={itemCoditionFactorBase}
+					 data-id="notvisibleafterprint"></option>
+					 </template>
+					</select>
+			  </td>
+			 <template if:true={serviceItem.showLocalZone} >
+			  <td data-label="Local" contenteditable="true" style="text-align:center;">
+					<div class="slds-truncate"  title={itemRow.Local}>{itemRow.Local}</div>
+			  </td></template>
+			 <template if:true={serviceItem.showRegionalZone} >
+			  <td data-label="Regional" contenteditable="true" style="text-align:center;">
+					<div class="slds-truncate"  title={itemRow.Regional}>{itemRow.Regional}</div>
+			  </td></template>
+			  <template if:true={serviceItem.showMetroZone} >
+			  <td data-label="Metro" contenteditable="true" style="text-align:center;">
+					<div class="slds-truncate"  title={itemRow.Metro}>{itemRow.Metro}</div>
+			  </td></template>
+			  <template if:true={serviceItem.showROIZone} >
+			  <td data-label="ROI" contenteditable="true" style="text-align:center;">
+					<div class="slds-truncate"  title={itemRow.ROI}>{itemRow.ROI}</div>
+			  </td></template>
+			  <template if:true={serviceItem.showNEJKKERZone} >
+			  <td data-label="NE/JK/KER" contenteditable="true" style="text-align:center;">
+					<div class="slds-truncate"  title={itemRow.NEJKKER}>{itemRow.NEJKKER}</div>
+			  </td></template>
+			 </tr>
+	    	</template>
+	       </tbody>
+	     </table>
+		</div>
+		       
+			 <template if:true={item.showAddRowBotton} >
+				 <lightning-button  data-service = {serviceItem.ServiceName} data-addon = {itemAddon.Name}  data-condition ={item.Condition}
+			                  key = {itemAddon.Name}  variant="brand" label="Remove Row" 
+							  class="slds-float_right slds-m-right_xx-large slds-m-bottom_small slds-no-print"
+							  onclick={handleClickRemoveRow} >
+							  </lightning-button>
+				 <lightning-button  data-service = {serviceItem.ServiceName} data-addon = {itemAddon.Name}  data-condition ={item.Condition}
+			                 key = {itemAddon.Name}  variant="brand" label="Add Row"
+							  class="slds-float_right slds-m-right_medium slds-m-bottom_small slds-no-print"
+							  onclick={handleClickAddRow} >
+							  </lightning-button> </template>
+		  </template>
+        </template>
+	  </template>
+	  <template if:true={serviceItem.showRateCardDefault}>
+	  <div class="slds-theme–default" key ={serviceItem.ServiceName} style="width:99%">
+	    <div class=" slds-m-around_medium slds-text-align_left slds-text-heading_medium">Rate card</div>
+       <table class="slds-table slds-table_bordered slds-table_cell-buffer slds-table_col-bordered 
+             slds-table_fixed-layout slds-table_resizable-cols slds-m-around_medium" style="width:99%" key ={serviceItem.ServiceName}>
+	    <thead>
+		<tr class="slds-line-height_reset">
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Volume">Volume</div>
+			</th>
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Option">Option</div>
+			</th>
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Category">Category</div>
+			</th>
+			 <template if:true={serviceItem.showLocalZone} >
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Local/Same City">Local/Same City</div>
+			</th></template>
+			 <template if:true={serviceItem.showRegionalZone} >
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Same Regional">Same Regional</div>
+			</th></template>
+			  <template if:true={serviceItem.showMetroZone} >
+            <th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Metro to Metro">Metro to Metro</div>
+			</th></template>
+			<template if:true={serviceItem.showROIZone} >
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Rest of India">Rest of India</div>
+			</th></template>
+		    <template if:true={serviceItem.showNEJKKERZone} >
+			<th scope="col" style="background-color: #f6b26b; color: black;text-align:center;">
+				<div class="slds-truncate" title="Kerala/NE/J&K">Kerala/NE/J&K</div>
+			</th></template>
+		   </tr>
+       	</thead>
+     	<tbody>
+		<template for:each={serviceItem.actualDefaultDataShow} for:item="itemDefault" for:index="index">
+			<tr key={itemDefault}>
+				<template if:false={itemDefault.showWithoutSelect} >
+				<td data-label="Volume" style="background-color: #B6B6B4; color: black;text-align:center;">
+					<div class="slds-truncate slds-align_absolute-center slds-m-bottom_xx-small" ><lightning-input type="text" data-id="notvisibleafterprint" style="width: 100px;"></lightning-input></div>
+				</td></template>
+				<template if:true={itemDefault.showWithoutSelect} >
+				<td data-label="Volume" style="background-color: #B6B6B4; color: black;text-align:center;">
+					<div class="slds-truncate slds-align_absolute-center" ></div>
+				</td></template>
+				<td data-label="Option" style="background-color: #B6B6B4; color: black;text-align:center;">
+					<div class="slds-truncate" title={itemDefault.Option}>{itemDefault.Option}</div>
+				</td>
+				<template if:false={itemDefault.showWithoutSelect} >
+				<td data-label="Category" style="background-color: #B6B6B4; color: black;text-align:center;">
+        		 <select name="Category" class="slds-table_fixed-layout slds-table_resizable-cols" 
+				     style="color: black;text-align:center;"
+				     data-getid={serviceItem.ServiceName} key={itemDefault.Option} data-option={itemDefault.Option} onclick={categorySelectOnClick}
+					 data-servicename={serviceItem.ServiceName} data-id={serviceItem.ServiceName} onchange ={categorySelectOnChange} >
+					<option value="Select">Select</option>
+   				    <template for:each={itemDefault.Category} for:item="itemCoditionRow" for:index="indexConditionRow">
+					 <option key ={itemCoditionRow} value = {itemCoditionRow} label={itemCoditionRow}></option>
+					 </template>
+					</select>
+				</td></template>
+				<template if:true={itemDefault.showWithoutSelect} >
+				<td data-label="Category" style="background-color: #B6B6B4; color: black;text-align:center;">
+					<div class="slds-truncate" >{itemDefault.CategoryWithoutSelect}</div>
+				</td></template>
+			   <template if:true={serviceItem.showLocalZone} >
+				<td data-label="Local/Same City" style="color: black;text-align:center;" contenteditable="true" id={itemDefault.Local}
+				         data-value={itemDefault.Local} oninput={onInputDiscountChangeHandler}>
+					<div type="number" class="slds-truncate" title={itemDefault.Local}>{itemDefault.Local}</div>
+				</td></template>
+			    <template if:true={serviceItem.showRegionalZone} >
+				<td  data-label="Same Regional" style="color: black;text-align:center;" contenteditable="true" id={itemDefault.Regional}
+				         data-value={itemDefault.Regional} oninput={onInputDiscountChangeHandler}>
+					<div type="number" class="slds-truncate" title={itemDefault.Regional}>{itemDefault.Regional}</div>
+				</td></template>
+			   <template if:true={serviceItem.showMetroZone} >
+                <td  data-label="Metro to Metro" style="color: black;text-align:center;" contenteditable="true" id={itemDefault.Metro}
+				         data-value={itemDefault.Metro} oninput={onInputDiscountChangeHandler}>
+					<div type="number" class="slds-truncate" title={itemDefault.Metro}>{itemDefault.Metro}</div>
+				</td></template>
+			    <template if:true={serviceItem.showROIZone} >
+				<td data-label="Rest of India" style="color: black;text-align:center;" contenteditable="true" id={itemDefault.ROI}
+				         data-value={itemDefault.ROI} oninput={onInputDiscountChangeHandler}>
+					<div type="number" class="slds-truncate" title={itemDefault.ROI} >{itemDefault.ROI}</div>
+				</td></template>
+			    <template if:true={serviceItem.showNEJKKERZone} >
+				<td data-label="Kerala/NE/J&K" style="color: black;text-align:center;" contenteditable="true" id={itemDefault.NEJKKER}
+				         data-value={itemDefault.NEJKKER} oninput={onInputDiscountChangeHandler}>
+					<div type="number" class="slds-truncate" title={itemDefault.NEJKKER}>{itemDefault.NEJKKER}</div>
+				</td></template>
+			 </tr>
+	    	</template>
+	       </tbody>
+        </table> 
+				<lightning-button  data-servicename = {serviceItem.ServiceName} key ={serviceItem.ServiceName} variant="destructive" label="Reset"
+							  class="slds-float_right slds-m-right_none slds-m-bottom_small slds-no-print "
+							  onclick={handleClickResetOption} >
+							  </lightning-button>
+		        <template if:true={serviceItem.showDefaultOptionRemoveBotton}>
+				 <lightning-button  data-servicename = {serviceItem.ServiceName} key ={serviceItem.ServiceName} variant="brand" label="Remove Option" 
+							  class="slds-float_right slds-m-right_small slds-m-bottom_small slds-no-print "
+							  onclick={handleClickRemoveOption} >
+							  </lightning-button>
+		        </template>
+		        <template if:true={serviceItem.showDefaultOptionAddBotton}>
+				 <lightning-button  data-servicename = {serviceItem.ServiceName} key ={serviceItem.ServiceName} variant="success" label="Add Option"
+							  class="slds-float_right slds-m-right_small slds-m-bottom_small slds-no-print "
+							  onclick={handleClickAddOption} >
+							  </lightning-button>
+		        </template>
+
+			<table class="slds-table slds-table_bordered slds-table_cell-buffer slds-m-around_medium" style="width:99%">
+            <tr>
+                <th rowspan="10">T&C</th>
+                <th class="fs" >Fuel Surcharge (%)</th>
+                <td colspan="5"><lightning-input type="number" step="0.01" name="input1" ></lightning-input></td>
+            </tr>
+            <tr>
+                <th>COD charges (whichever is higher)</th>
+                <th>Min Fixed charges (INR)</th>
+                <td><lightning-input type="number" step="0.01" name="input2" ></lightning-input></td>
+                <th colspan="2" class="slds-text-align_center">COD charges as % Invoice value (%)</th>
+                <td><lightning-input type="number" step="0.01" name="input3"></lightning-input></td>
+            </tr>
+            <tr>
+                <th>RTO (% Discount on Forward)</th>
+                <th>Forward Charge</th>
+                <td colspan="4"><lightning-input type="number" step="0.01" name="input4" ></lightning-input></td>
+            </tr>
+            <tr>
+                <th>DTO (Times of Forward freight charges)</th>
+                <th>Forward Charge</th>
+                <td colspan="4"><lightning-input type="number" step="0.01" name="input5"></lightning-input></td>
+            </tr>
+            <tr>
+                <th>QC charges for RVP (Additional to DTO Freight charges) (INR)</th>
+                <td><lightning-input type="number" step="0.01" name="input6" ></lightning-input></td>
+                <th>Parameters included</th>
+                <td><lightning-input type="number" step="0.01" name="input7" ></lightning-input></td>
+                <th>Charges additional/parameter (INR)</th>
+                <td><lightning-input type="number" step="0.01" name="input8" ></lightning-input></td>
+            </tr>
+            <tr>
+                <th rowspan="3">Max liability (limited to lost & damage)</th>
+                <th colspan="2" >Forward (INR)</th>
+                <td><lightning-input type="number" step="0.01"  name="input9" ></lightning-input></td>
+                <th>/ M AWB</th>
+            </tr>
+            <tr>
+                <th colspan="2" class="fc">Reverse without QC (INR)</th>
+                <td><lightning-input type="number" step="0.01" name="input10"></lightning-input></td>
+                <th>/ M AWB</th>
+            </tr>
+            <tr>
+                <th colspan="2" class="fc">Reverse with QC (INR)</th>
+                <td><lightning-input type="number" step="0.01" name="input11"></lightning-input></td>
+                <th>/ M AWB</th>
+            </tr>
+            <tr>
+                <th>Chargeable weight Volumetric Divisor</th>
+                <td><lightning-input type="number" step="0.01" name="input12"></lightning-input></td>
+                <th colspan="4" class="slds-text-align_center">Max of Dead weight or volumetric weight (L*B*H/Volumetric divisor)</th>
+            </tr>
+            <tr>
+                <th>GST</th>
+                <td colspan="5" class="slds-text-align_center">As applicable</td>
+            </tr>
+        </table>
+        <template if:true={showFirstInput}>
+		<div class="slds-text-align_left slds-text-heading_medium slds-m-around_medium" style="font-weight: bold;">Terms & Conditions</div>
+		  <input type="text" data-id="notvisibleafterprintTerm" value="1."  class="slds-input slds-m-around_medium" onchange={styleTermCond} style="width: 100%;" />
+        </template>
+        <template if:true={showSecondInput}>
+            <input type="text" data-id="notvisibleafterprintTerm" value="2." class="slds-input slds-m-around_medium"  onchange={styleTermCond}  style="width: 100%;" />
+        </template>
+        <template if:true={showThirdInput}>
+          <input type="text" data-id="notvisibleafterprintTerm" value="3." class="slds-input slds-m-around_medium"  onchange={styleTermCond}  style="width: 100%;" />
+        </template>
+        <template if:true={showFourthInput}>
+           <input type="text" data-id="notvisibleafterprintTerm" value="4." class="slds-input slds-m-around_medium"  onchange={styleTermCond} style="width: 100%;" />
+        </template>
+		<template if:true={showFifthInput}>
+           <input type="text" data-id="notvisibleafterprintTerm" value="5." class="slds-input slds-m-around_medium"  onchange={styleTermCond} style="width: 100%;" />
+        </template>
+		<template if:true={showSixthInput}>
+           <input type="text" data-id="notvisibleafterprintTerm" value="6." class="slds-input slds-m-around_medium"  onchange={styleTermCond} style="width: 100%;" />
+        </template>
+		<template if:true={showSeventhInput}>
+          <input type="text" data-id="notvisibleafterprintTerm" value="7." class="slds-input slds-m-around_medium"  onchange={styleTermCond} style="width: 100%;" />
+        </template>
+    <div class="button-container slds-col slds-align-end slds-no-print">
+        <lightning-button-group class="slds-no-print">
+            <lightning-button label="Add T&C" onclick={addBox}></lightning-button>
+            <lightning-button label="Remove T&C" onclick={removeBox}></lightning-button>
+            <lightning-button label="Reset" onclick={reset}></lightning-button>
+        </lightning-button-group>
+    </div>
+	   							  
+  	  </div> 
+	  </template>
+	 </template>
+	</div>
+   </lightning-card>
+ </div>
+</template>

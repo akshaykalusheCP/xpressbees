@@ -1,0 +1,350 @@
+.kpi-card {
+
+    background: white;
+
+    border-radius: 16px;
+
+    padding: 20px;
+
+    box-shadow:
+        0 2px 10px rgba(0,0,0,0.08);
+
+    min-height: 120px;
+
+    transition: 0.2s ease;
+}
+
+.kpi-card:hover {
+
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 6px 18px rgba(0,0,0,0.12);
+}
+
+.kpi-label {
+
+    font-size: 13px;
+
+    color: #5f6b7a;
+
+    margin-bottom: 12px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.5px;
+}
+
+.kpi-value {
+
+    font-size: 30px;
+
+    font-weight: 700;
+
+    color: #1b1f23;
+}
+
+.success {
+
+    color: #2e844a;
+}
+
+.warning {
+
+    color: #fe9339;
+}
+
+.danger {
+
+    color: #c23934;
+}
+
+.dashboard-section {
+
+    margin-top: 20px;
+}
+
+.section-title {
+
+    font-size: 18px;
+
+    font-weight: 700;
+
+    margin-bottom: 12px;
+}
+
+.action-bar {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding: 12px 20px;
+
+    background: #f8f9fb;
+
+    border-radius: 12px;
+
+    margin-bottom: 20px;
+}
+
+.refresh-text {
+
+    font-size: 12px;
+
+    color: #6b7280;
+}
+
+.hero-title {
+
+    font-size: 24px;
+
+    font-weight: 700;
+
+    margin-bottom: 4px;
+}
+
+.hero-subtitle {
+
+    color: #6b7280;
+
+    font-size: 13px;
+}
+
+.tree-grid-wrapper {
+
+    max-width: 100%;
+
+    overflow-x: auto;
+}
+
+.tree-section-header {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 16px;
+
+    margin-bottom: 12px;
+}
+
+.tree-section-header .section-title {
+
+    margin-bottom: 0;
+}
+
+.table-view-control {
+
+    width: 220px;
+}
+
+/* ================================================= */
+/* MONTH COMPARISON FILTER BAR                       */
+/* ================================================= */
+
+.month-filter-bar {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 16px;
+
+    padding: 12px 20px;
+
+    background: #f0f4ff;
+
+    border-radius: 12px;
+
+    border: 1px solid #d0daf8;
+}
+
+.month-filter-label {
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    color: #1b1f23;
+
+    white-space: nowrap;
+}
+
+.month-filter-control {
+
+    width: 260px;
+}
+
+/* ================================================= */
+/* COMPARISON PANEL                                  */
+/* ================================================= */
+
+.comparison-panel {
+
+    background: white;
+
+    border-radius: 16px;
+
+    padding: 24px;
+
+    box-shadow: 0 2px 12px rgba(0,0,0,0.09);
+
+    border: 1px solid #e8ecf0;
+}
+
+.comparison-panel-title {
+
+    font-size: 16px;
+
+    font-weight: 700;
+
+    color: #1b1f23;
+
+    margin-bottom: 20px;
+}
+
+.comparison-grid {
+
+    display: flex;
+
+    align-items: stretch;
+
+    gap: 0;
+}
+
+.comparison-col {
+
+    flex: 1;
+
+    background: #f8f9fb;
+
+    border-radius: 12px;
+
+    padding: 20px;
+}
+
+.comparison-col-header {
+
+    font-size: 15px;
+
+    font-weight: 700;
+
+    margin-bottom: 16px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+}
+
+.current-col-header {
+
+    color: #0176d3;
+}
+
+.prev-col-header {
+
+    color: #5a3fc0;
+}
+
+.current-badge {
+
+    font-size: 11px;
+
+    font-weight: 600;
+
+    background: #d4e9ff;
+
+    color: #0176d3;
+
+    padding: 2px 8px;
+
+    border-radius: 20px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.4px;
+}
+
+.comparison-metric {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding: 10px 0;
+
+    border-bottom: 1px solid #e4e8ee;
+}
+
+.comparison-metric:last-child {
+
+    border-bottom: none;
+}
+
+.metric-label {
+
+    font-size: 13px;
+
+    color: #5f6b7a;
+}
+
+.metric-value {
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    color: #1b1f23;
+}
+
+.attainment-value {
+
+    font-size: 16px;
+
+    font-weight: 700;
+}
+
+.vs-divider {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 0 24px;
+}
+
+.vs-badge {
+
+    background: #1b1f23;
+
+    color: white;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    width: 40px;
+
+    height: 40px;
+
+    border-radius: 50%;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    letter-spacing: 1px;
+}

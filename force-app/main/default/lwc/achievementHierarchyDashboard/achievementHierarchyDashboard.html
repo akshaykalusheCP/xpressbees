@@ -1,0 +1,293 @@
+<template>
+
+    <lightning-card>
+
+        <!-- ================================================= -->
+        <!-- HERO HEADER -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-around_large">
+
+            <div class="hero-title">
+                Achievement Command Center
+            </div>
+
+            <div class="hero-subtitle">
+                Real-time visibility into hierarchy performance,
+                achievements and attainment tracking.
+            </div>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- ACTION BAR -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-horizontal_large">
+
+            <div class="action-bar">
+
+                <lightning-button-group>
+
+                    <lightning-button
+                        label="Refresh Achievements"
+                        variant="brand"
+                        icon-name="utility:refresh"
+                        onclick={handleRefresh}
+                    >
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Expand All"
+                        onclick={handleExpandAll}
+                    >
+                    </lightning-button>
+
+                    <lightning-button
+                        label="Collapse All"
+                        onclick={handleCollapseAll}
+                    >
+                    </lightning-button>
+
+                </lightning-button-group>
+
+                <div class="refresh-text">
+
+                    Last Refreshed:
+                    {lastRefreshed}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- MONTH COMPARISON FILTER -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-horizontal_large slds-p-bottom_medium">
+
+            <div class="month-filter-bar">
+
+                <div class="month-filter-label">
+                    Month Comparison
+                </div>
+
+                <div class="month-filter-control">
+
+                    <lightning-combobox
+                        label="Compare with Previous Month"
+                        variant="label-hidden"
+                        value={selectedComparisonMonth}
+                        options={monthOptions}
+                        onchange={handleComparisonMonthChange}
+                        placeholder="Select a Previous Month"
+                    >
+                    </lightning-combobox>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- MONTH COMPARISON PANEL -->
+        <!-- ================================================= -->
+
+        <template if:true={showComparison}>
+
+            <div class="slds-p-horizontal_large slds-p-bottom_large">
+
+                <div class="comparison-panel">
+
+                    <div class="comparison-panel-title">
+                        Month Comparison
+                    </div>
+
+                    <div class="comparison-grid">
+
+                        <!-- CURRENT MONTH COLUMN -->
+
+                        <div class="comparison-col">
+
+                            <div class="comparison-col-header current-col-header">
+                                {currentPeriodLabel}
+                                <span class="current-badge">Current</span>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Revenue Target (AOP)</div>
+                                <div class="metric-value">
+                                    <lightning-formatted-number
+                                        value={currentKpis.revenueAopTarget}
+                                        format-style="currency"
+                                        currency-code="INR"
+                                        maximum-fraction-digits="2"
+                                    ></lightning-formatted-number>
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Volume Target (AOP)</div>
+                                <div class="metric-value">
+                                    <lightning-formatted-number
+                                        value={currentKpis.volumeAopTarget}
+                                        maximum-fraction-digits="2"
+                                    ></lightning-formatted-number>
+                                    &nbsp;T
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Revenue Attainment</div>
+                                <div class="metric-value attainment-value">
+                                    {currentKpis.revenueAopAttainment}%
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Volume Attainment</div>
+                                <div class="metric-value attainment-value">
+                                    {currentKpis.volumeAopAttainment}%
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- VS DIVIDER -->
+
+                        <div class="vs-divider">
+                            <div class="vs-badge">VS</div>
+                        </div>
+
+                        <!-- SELECTED MONTH COLUMN -->
+
+                        <div class="comparison-col">
+
+                            <div class="comparison-col-header prev-col-header">
+                                {selectedComparisonMonthLabel}
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Revenue Target (AOP)</div>
+                                <div class="metric-value">
+                                    <lightning-formatted-number
+                                        value={comparisonKpis.revenueAopTarget}
+                                        format-style="currency"
+                                        currency-code="INR"
+                                        maximum-fraction-digits="2"
+                                    ></lightning-formatted-number>
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Volume Target (AOP)</div>
+                                <div class="metric-value">
+                                    <lightning-formatted-number
+                                        value={comparisonKpis.volumeAopTarget}
+                                        maximum-fraction-digits="2"
+                                    ></lightning-formatted-number>
+                                    &nbsp;T
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Revenue Attainment</div>
+                                <div class="metric-value attainment-value">
+                                    {comparisonKpis.revenueAopAttainment}%
+                                </div>
+                            </div>
+
+                            <div class="comparison-metric">
+                                <div class="metric-label">Volume Attainment</div>
+                                <div class="metric-value attainment-value">
+                                    {comparisonKpis.volumeAopAttainment}%
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </template>
+
+        <!-- ================================================= -->
+        <!-- KPI SECTION -->
+        <!-- ================================================= -->
+
+        <!-- VIEW BY -->
+
+        <!-- ================================================= -->
+        <!-- FILTER SECTION -->
+        <!-- ================================================= -->
+
+
+        <!-- ================================================= -->
+        <!-- TREE GRID SECTION -->
+        <!-- ================================================= -->
+
+        <div class="slds-p-around_large dashboard-section">
+
+            <div class="tree-section-header">
+
+                <div class="section-title">
+                    Hierarchy Performance
+                </div>
+
+                <div class="table-view-control">
+
+                    <lightning-combobox
+                        label="Table View"
+                        variant="label-hidden"
+                        value={selectedTableView}
+                        options={tableViewOptions}
+                        onchange={handleTableViewChange}
+                    >
+                    </lightning-combobox>
+
+                </div>
+
+            </div>
+
+            <template if:true={rows}>
+
+                <div class="tree-grid-wrapper">
+
+                    <lightning-tree-grid
+                        columns={columns}
+                        data={rows}
+                        key-field="id"
+                        expanded-rows={expandedRows}
+                        hide-checkbox-column
+                    >
+                    </lightning-tree-grid>
+
+                </div>
+
+            </template>
+
+        </div>
+
+        <!-- ================================================= -->
+        <!-- LOADING -->
+        <!-- ================================================= -->
+
+        <template if:true={loading}>
+
+            <lightning-spinner
+                alternative-text="Loading"
+                size="medium"
+            >
+            </lightning-spinner>
+
+        </template>
+
+    </lightning-card>
+
+</template>

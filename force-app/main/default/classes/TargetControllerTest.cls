@@ -1,0 +1,460 @@
+@IsTest
+private class TargetControllerTest {
+
+    // =========================================================================
+    // Shared helpers
+    // =========================================================================
+
+    private static String buildPayload(
+        String  level,
+        Id      recordId,
+        String  period,
+        Integer year,
+        String  splitMode,
+        String  periodLabel,
+        Decimal revenue,
+        Decimal volume
+    ) {
+        return JSON.serialize(new Map<String, Object>{
+            'level'      => level,
+            'recordId'   => recordId,
+            'period'     => period,
+            'year'       => year,
+            'splitMode'  => splitMode,
+            'periodRows' => new List<Object>{
+                new Map<String, Object>{
+                    'label'   => periodLabel,
+                    'revenue' => revenue,
+                    'volume'  => volume
+                }
+            },
+            'splits' => new List<Object>()
+        });
+    }
+
+    private static String buildCustomPayload(
+        String       level,
+        Id           recordId,
+        String       period,
+        Integer      year,
+        String       periodLabel,
+        Decimal      revenue,
+        Decimal      volume,
+        List<Id>     childIds,
+        List<Decimal> revPcts,
+        List<Decimal> volPcts
+    ) {
+        List<Object> splits = new List<Object>();
+        for (Integer i = 0; i < childIds.size(); i++) {
+            splits.add(new Map<String, Object>{
+                'childId'    => childIds[i],
+                'childName'  => 'Child ' + i,
+                'revenuePct' => revPcts[i],
+                'volumePct'  => volPcts[i]
+            });
+        }
+        return JSON.serialize(new Map<String, Object>{
+            'level'      => level,
+            'recordId'   => recordId,
+            'period'     => period,
+            'year'       => year,
+            'splitMode'  => 'custom',
+            'periodRows' => new List<Object>{
+                new Map<String, Object>{
+                    'label'   => periodLabel,
+                    'revenue' => revenue,
+                    'volume'  => volume
+                }
+            },
+            'splits' => splits
+        });
+    }
+
+    // =========================================================================
+    // Lookup methods
+    // =========================================================================
+
+    @IsTest
+    static void getZonesReturnsAllZones() {
+        insert new List<Zone__c>{
+            new Zone__c(Name = 'Alpha Zone'),
+            new Zone__c(Name = 'Beta Zone')
+        };
+
+        Test.startTest();
+        List<Zone__c> zones = TargetController.getZones();
+        Test.stopTest();
+
+        System.assert(zones.size() >= 2, 'Should return all inserted zones');
+    }
+
+    @IsTest
+    static void getTerritoriesFiltersOnZone() {
+        Zone__c z1 = new Zone__c(Name = 'Zone 1');
+        Zone__c z2 = new Zone__c(Name = 'Zone 2');
+        insert new List<Zone__c>{ z1, z2 };
+
+        insert new List<Territory__c>{
+            new Territory__c(Name = 'T1', Zone_custom__c = z1.Id),
+            new Territory__c(Name = 'T2', Zone_custom__c = z1.Id),
+            new Territory__c(Name = 'T3', Zone_custom__c = z2.Id)
+        };
+
+        Test.startTest();
+        List<Territory__c> result = TargetController.getTerritories(z1.Id);
+        Test.stopTest();
+
+        System.assertEquals(2, result.size(), 'Should return only territories for the given zone');
+    }
+
+    @IsTest
+    static void getMembersFiltersOnTerritory() {
+        Zone__c zone = new Zone__c(Name = 'Member Zone');
+        insert zone;
+        Territory__c t1 = new Territory__c(Name = 'T-A', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'T-B', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
+
+        insert new List<Team_Member__c>{
+            new Team_Member__c(Name = 'M1', Territory__c = t1.Id),
+            new Team_Member__c(Name = 'M2', Territory__c = t1.Id),
+            new Team_Member__c(Name = 'M3', Territory__c = t2.Id)
+        };
+
+        Test.startTest();
+        List<Team_Member__c> result = TargetController.getMembers(t1.Id);
+        Test.stopTest();
+
+        System.assertEquals(2, result.size(), 'Should return only members for the given territory');
+    }
+
+    @IsTest
+    static void getZoneNameReturnsCorrectName() {
+        Zone__c zone = new Zone__c(Name = 'Named Zone');
+        insert zone;
+
+        Test.startTest();
+        String name = TargetController.getZoneName(zone.Id);
+        Test.stopTest();
+
+        System.assertEquals('Named Zone', name);
+    }
+
+    @IsTest
+    static void getTerritoryTsmContextNoTsm() {
+        Zone__c zone = new Zone__c(Name = 'No TSM Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'No TSM Territory', Zone_custom__c = zone.Id);
+        insert territory;
+
+        Test.startTest();
+        TargetController.TerritoryTsmContext ctx = TargetController.getTerritoryTsmContext(territory.Id);
+        Test.stopTest();
+
+        System.assertEquals(false, ctx.hasTsm, 'Territory with no TSM should return hasTsm = false');
+        System.assertEquals('No TSM Territory', ctx.territoryName);
+        System.assertEquals(null, ctx.tsmId);
+    }
+
+    @IsTest
+    static void getChildNodesForZoneReturnsTerritoriesAndForTerritoryReturnsMembers() {
+        Zone__c zone = new Zone__c(Name = 'Node Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Node Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        insert new Team_Member__c(Name = 'Node Member', Territory__c = territory.Id);
+
+        Test.startTest();
+        List<TargetController.HierarchyNode> zoneChildren =
+            TargetController.getChildNodes(zone.Id, 'Zone');
+        List<TargetController.HierarchyNode> terrChildren =
+            TargetController.getChildNodes(territory.Id, 'Territory');
+        Test.stopTest();
+
+        System.assertEquals(1, zoneChildren.size(), 'Zone should have 1 territory child node');
+        System.assertEquals('Territory', zoneChildren[0].level);
+
+        System.assertEquals(1, terrChildren.size(), 'Territory should have 1 member child node');
+        System.assertEquals('Member', terrChildren[0].level);
+    }
+
+    // =========================================================================
+    // checkDuplicates
+    // =========================================================================
+
+    @IsTest
+    static void checkDuplicatesDetectsExistingZoneTarget() {
+        Zone__c zone = new Zone__c(Name = 'Dup Zone');
+        insert zone;
+        insert new Zone_Target__c(
+            Zone_C__c       = zone.Id,
+            Period__c       = 'Quarterly',
+            Period_Label__c = 'Q1-2026'
+        );
+
+        String payload = buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q1', 1000, 10);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertEquals(true, result.duplicateFound, 'Should detect existing Zone_Target__c');
+        System.assertEquals(1, result.duplicateLabels.size());
+        System.assertEquals('Q1-2026', result.duplicateLabels[0]);
+    }
+
+    @IsTest
+    static void checkDuplicatesDetectsExistingTerritoryTarget() {
+        Zone__c zone = new Zone__c(Name = 'Dup Terr Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Dup Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        insert new Territory_Target__c(
+            Territory__c    = territory.Id,
+            Period__c       = 'Monthly',
+            Period_Label__c = 'January-2026'
+        );
+
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'January', 1000, 5);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertEquals(true, result.duplicateFound, 'Should detect existing Territory_Target__c');
+        System.assertEquals('January-2026', result.duplicateLabels[0]);
+    }
+
+    @IsTest
+    static void checkDuplicatesReturnsDetailsForMemberTarget() {
+        Zone__c zone = new Zone__c(Name = 'Dup Mem Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Dup Mem Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c member = new Team_Member__c(Name = 'Dup Member', Territory__c = territory.Id);
+        insert member;
+        insert new Member_Target__c(
+            Team_Member__c                  = member.Id,
+            Period__c                       = 'Quarterly',
+            Period_Label__c                 = 'Q2-2026',
+            AOP_Revenue_Target_in_Lacs__c   = 500,
+            AOP_Volume_Target_Tons__c        = 5
+        );
+
+        String payload = buildPayload('Member', member.Id, 'Quarterly', 2026, 'equal', 'Q2', 800, 8);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertEquals(true, result.duplicateFound);
+        System.assertEquals(1, result.existingDetails.size());
+        TargetController.DuplicatePeriodDetail detail = result.existingDetails[0];
+        System.assertEquals('Q2-2026', detail.label);
+        System.assertEquals(500,  detail.existingRevenue);
+        System.assertEquals(800,  detail.newRevenue);
+        System.assertEquals(300,  detail.deltaRevenue, 'Delta should be newRevenue - existingRevenue');
+    }
+
+    @IsTest
+    static void checkDuplicatesNoDuplicatesReturnsFalse() {
+        Zone__c zone = new Zone__c(Name = 'NoDup Zone');
+        insert zone;
+        String payload = buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q3', 1000, 10);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertEquals(false, result.duplicateFound, 'No existing targets should mean no duplicates');
+        System.assertEquals(0, result.duplicateLabels.size());
+    }
+
+    // =========================================================================
+    // previewReverseImpact
+    // =========================================================================
+
+    @IsTest
+    static void previewReverseImpactForTerritoryShowsZoneDelta() {
+        Zone__c zone = new Zone__c(Name = 'Preview Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Preview Territory', Zone_custom__c = zone.Id);
+        insert territory;
+
+        // Existing zone target
+        insert new Zone_Target__c(
+            Zone_C__c                       = zone.Id,
+            Period__c                       = 'Quarterly',
+            Period_Label__c                 = 'Q1-2026',
+            AOP_Revenue_Target_in_Lacs__c   = 100,
+            AOP_Volume_Target_Tons__c        = 10
+        );
+
+        String payload = buildPayload('Territory', territory.Id, 'Quarterly', 2026, 'equal', 'Q1', 200, 20);
+
+        Test.startTest();
+        TargetController.ReverseImpactResult result = TargetController.previewReverseImpact(payload);
+        Test.stopTest();
+
+        System.assertEquals('Territory', result.level);
+        System.assertEquals(true,  result.zoneExists);
+        System.assertEquals(100,   result.zoneCurrentRev);
+        System.assertEquals(300,   result.zoneNewRev, 'Zone new revenue = 100 (existing) + 200 (new territory) = 300');
+        System.assertEquals(true,  result.hasAnyImpact);
+    }
+
+    @IsTest
+    static void previewReverseImpactForMemberShowsTerritoryAndZoneDelta() {
+        Zone__c zone = new Zone__c(Name = 'Preview Mem Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Preview Mem Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c member = new Team_Member__c(Name = 'Preview Member', Territory__c = territory.Id);
+        insert member;
+
+        // Existing territory + zone targets
+        insert new Territory_Target__c(
+            Territory__c                    = territory.Id,
+            Period__c                       = 'Quarterly',
+            Period_Label__c                 = 'Q1-2026',
+            AOP_Revenue_Target_in_Lacs__c   = 200
+        );
+        insert new Zone_Target__c(
+            Zone_C__c                       = zone.Id,
+            Period__c                       = 'Quarterly',
+            Period_Label__c                 = 'Q1-2026',
+            AOP_Revenue_Target_in_Lacs__c   = 200
+        );
+
+        String payload = buildPayload('Member', member.Id, 'Quarterly', 2026, 'equal', 'Q1', 150, 15);
+
+        Test.startTest();
+        TargetController.ReverseImpactResult result = TargetController.previewReverseImpact(payload);
+        Test.stopTest();
+
+        System.assertEquals('Member', result.level);
+        System.assertEquals(true, result.territoryExists);
+        System.assertEquals(200,  result.territoryCurrentRev);
+        System.assertEquals(350,  result.territoryNewRev, 'Territory new revenue = 200 + 150 = 350');
+        System.assertEquals(true, result.zoneExists);
+        System.assertEquals(350,  result.zoneNewRev, 'Zone new revenue = 200 + 150 = 350');
+    }
+
+    // =========================================================================
+    // distributeToMembers
+    // =========================================================================
+
+    @IsTest
+    static void distributeToMembersEqualSplitsRevenueAcrossMembers() {
+        Zone__c zone = new Zone__c(Name = 'Dist Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Dist Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        insert new List<Team_Member__c>{
+            new Team_Member__c(Name = 'DM1', Territory__c = territory.Id),
+            new Team_Member__c(Name = 'DM2', Territory__c = territory.Id)
+        };
+
+        // Pre-existing territory target with Revenue_Target__c (desired) set
+        insert new Territory_Target__c(
+            Territory__c      = territory.Id,
+            Period__c         = 'Quarterly',
+            Period_Label__c   = 'Q1-2026',
+            Revenue_Target__c = 1000,
+            Volumne_Target__c = 20
+        );
+
+        // distributeToMembers uses pr.label directly (no buildLabel) to match Period_Label__c
+        String payload = JSON.serialize(new Map<String, Object>{
+            'level'      => 'Territory',
+            'recordId'   => territory.Id,
+            'period'     => 'Quarterly',
+            'year'       => 2026,
+            'splitMode'  => 'equal',
+            'periodRows' => new List<Object>{
+                new Map<String, Object>{ 'label' => 'Q1-2026' }
+            },
+            'splits' => new List<Object>()
+        });
+
+        Test.startTest();
+        TargetController.distributeToMembers(payload);
+        Test.stopTest();
+
+        List<Member_Target__c> members = [
+            SELECT Revenue_Target__c, Volumne_Target__c
+            FROM Member_Target__c
+            WHERE Period_Label__c = 'Q1-2026'
+        ];
+        System.assertEquals(2, members.size(), 'Both members should receive targets');
+        System.assertEquals(500, members[0].Revenue_Target__c, 'Each member gets 1000/2 = 500');
+    }
+
+    // =========================================================================
+    // saveTarget validation errors
+    // =========================================================================
+
+    @IsTest
+    static void saveTargetThrowsWhenRevenueIsZero() {
+        Zone__c zone = new Zone__c(Name = 'Validate Zone');
+        insert zone;
+
+        Boolean thrown = false;
+        Test.startTest();
+        try {
+            TargetController.saveTarget(buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q1', 0, 10));
+        } catch (AuraHandledException e) {
+            thrown = true;
+        }
+        Test.stopTest();
+
+        System.assertEquals(true, thrown, 'Should throw when revenue is 0');
+    }
+
+    @IsTest
+    static void saveTargetThrowsWhenCustomSplitDoesNotSumTo100() {
+        Zone__c zone = new Zone__c(Name = 'Split Validate Zone');
+        insert zone;
+        Territory__c t1 = new Territory__c(Name = 'SV-T1', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'SV-T2', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
+
+        Boolean thrown = false;
+        Test.startTest();
+        try {
+            TargetController.saveTarget(buildCustomPayload(
+                'Zone', zone.Id, 'Quarterly', 2026, 'Q1', 1000, 10,
+                new List<Id>{ t1.Id, t2.Id },
+                new List<Decimal>{ 30, 30 },   // intentionally not summing to 100
+                new List<Decimal>{ 50, 50 }
+            ));
+        } catch (AuraHandledException e) {
+            thrown = true;
+        }
+        Test.stopTest();
+
+        System.assertEquals(true, thrown, 'Should throw when revenue split percentages do not sum to 100');
+    }
+
+    @IsTest
+    static void saveTargetThrowsWhenLevelIsMissing() {
+        Boolean thrown = false;
+        Test.startTest();
+        try {
+            TargetController.saveTarget(JSON.serialize(new Map<String, Object>{
+                'level'      => '',
+                'recordId'   => null,
+                'period'     => 'Quarterly',
+                'year'       => 2026,
+                'splitMode'  => 'equal',
+                'periodRows' => new List<Object>(),
+                'splits'     => new List<Object>()
+            }));
+        } catch (AuraHandledException e) {
+            thrown = true;
+        }
+        Test.stopTest();
+
+        System.assertEquals(true, thrown, 'Should throw when level is blank');
+    }
+}

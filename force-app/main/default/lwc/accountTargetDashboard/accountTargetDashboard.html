@@ -1,0 +1,600 @@
+<template>
+    <div class="atd-wrap">
+
+        <!-- ── Toolbar ────────────────────────────────────────────────────────── -->
+        <header class="atd-toolbar">
+            <h1 class="atd-title">Account Target Dashboard</h1>
+        </header>
+
+        <!-- ── Error ──────────────────────────────────────────────────────────── -->
+        <template if:true={error}>
+            <div class="error-box">
+                <lightning-icon icon-name="utility:error" size="x-small" variant="error"></lightning-icon>
+                <span>{error}</span>
+                <button class="dismiss-btn" onclick={handleDismissError}>×</button>
+            </div>
+        </template>
+
+        <!-- ── Filter bar ─────────────────────────────────────────────────────── -->
+        <div class="atd-filterbar">
+            <lightning-combobox
+                class="atd-filter"
+                label="Period Type"
+                value={selectedPeriodType}
+                options={periodTypeOptions}
+                onchange={handlePeriodTypeChange}>
+            </lightning-combobox>
+            <template if:true={showPeriodCombo}>
+                <lightning-combobox
+                    class="atd-filter-sm"
+                    variant="label-hidden"
+                    label="Period"
+                    placeholder="Select Period"
+                    value={selectedPeriodLabel}
+                    options={filteredPeriodOptions}
+                    onchange={handlePeriodLabelChange}>
+                </lightning-combobox>
+            </template>
+            <template if:true={showComparisonFilter}>
+                <div class="atd-filter-sep"></div>
+                <lightning-combobox
+                    class="atd-filter-compare"
+                    variant="label-hidden"
+                    label="Compare with Period"
+                    value={selectedComparisonPeriod}
+                    options={comparisonPeriodOptions}
+                    onchange={handleComparisonPeriodChange}>
+                </lightning-combobox>
+            </template>
+            <lightning-button-icon
+                icon-name="utility:refresh"
+                variant="border"
+                alternative-text="Refresh"
+                title="Refresh"
+                onclick={handleRefresh}>
+            </lightning-button-icon>
+        </div>
+
+        <template if:true={isAllMode}>
+            <p class="atd-note">All periods listed individually — totals show the sum across all periods.</p>
+        </template>
+        <template if:true={showNoPeriodMsg}>
+            <p class="atd-note">No {selectedPeriodType} targets found for this account.</p>
+        </template>
+
+        <!-- ── Spinner ────────────────────────────────────────────────────────── -->
+        <template if:true={isLoading}>
+            <div class="loading-box">
+                <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:false={isLoading}>
+
+            <!-- ── KPI Summary Cards ──────────────────────────────────────────── -->
+            <template if:true={kpi}>
+                <div class="stat-strip">
+
+                    <div class="stat-block">
+                        <div class="stat-label">Revenue (in Lakhs)</div>
+                        <div class="stat-values">
+                            <span class="stat-pair">
+                                <span class="stat-k">Target</span>
+                                <span class="stat-v">{kpi.revTarget}</span>
+                            </span>
+                            <span class="stat-pair">
+                                <span class="stat-k">Achieved</span>
+                                <span class="stat-v">{kpi.revAchieved}</span>
+                            </span>
+                            <span class="stat-pair">
+                                <span class="stat-k">Attainment</span>
+                                <span class={kpi.revBadge}>{kpi.revAttain}%</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="stat-block">
+                        <div class="stat-label">Volume (in Tons)</div>
+                        <div class="stat-values">
+                            <span class="stat-pair">
+                                <span class="stat-k">Target</span>
+                                <span class="stat-v">{kpi.volTarget}</span>
+                            </span>
+                            <span class="stat-pair">
+                                <span class="stat-k">Achieved</span>
+                                <span class="stat-v">{kpi.volAchieved}</span>
+                            </span>
+                            <span class="stat-pair">
+                                <span class="stat-k">Attainment</span>
+                                <span class={kpi.volBadge}>{kpi.volAttain}%</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="stat-block">
+                        <div class="stat-label">Yield</div>
+                        <div class="stat-values">
+                            <span class="stat-pair">
+                                <span class="stat-k">Target</span>
+                                <span class="stat-v">{kpi.yieldTarget}</span>
+                            </span>
+                            <span class="stat-pair">
+                                <span class="stat-k">Attained</span>
+                                <span class="stat-v">{kpi.yieldAttained}</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="stat-block">
+                        <div class="stat-label">Expected Potential Revenue</div>
+                        <div class="stat-values">
+                            <span class="stat-pair">
+                                <span class="stat-v">{kpi.epr}</span>
+                            </span>
+                        </div>
+                    </div>
+
+                </div>
+            </template>
+
+            <!-- ── Period Comparison Panel ────────────────────────────────────── -->
+            <template if:true={showComparisonPanel}>
+                <div class="comp-panel">
+                    <div class="comp-panel-hd">
+                        <span class="comp-panel-title">{comparisonPanelTitle}</span>
+                        <span class="comp-panel-sub">{selectedPeriodLabel} vs {selectedComparisonPeriod}</span>
+                    </div>
+                    <div class="comp-strip">
+
+                        <div class="comp-block comp-block-current">
+                            <div class="comp-block-period">
+                                {selectedPeriodLabel}
+                                <span class="comp-current-tag">Current</span>
+                            </div>
+                            <template if:true={currentPeriodComp}>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Target (in Lakhs)</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.revTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Achieved</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.revAchieved}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Attainment</span>
+                                    <span class={currentPeriodComp.revBadge}>{currentPeriodComp.revAttain}%</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Target (in Tons)</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.volTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Achieved</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.volAchieved}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Attainment</span>
+                                    <span class={currentPeriodComp.volBadge}>{currentPeriodComp.volAttain}%</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Target Yield</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.yieldTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Attained Yield</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.yieldAttained}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Expected Potential Revenue</span>
+                                    <span class="comp-metric-val">{currentPeriodComp.epr}</span>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="comp-vs-col">
+                            <div class="comp-vs-circle">VS</div>
+                        </div>
+
+                        <div class="comp-block comp-block-prev">
+                            <div class="comp-block-period">{selectedComparisonPeriod}</div>
+                            <template if:true={_compLoading}>
+                                <div class="comp-loading">
+                                    <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                                </div>
+                            </template>
+                            <template if:true={comparisonPeriodComp}>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Target (in Lakhs)</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.revTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Achieved</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.revAchieved}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Revenue Attainment</span>
+                                    <span class={comparisonPeriodComp.revBadge}>{comparisonPeriodComp.revAttain}%</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Target (in Tons)</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.volTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Achieved</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.volAchieved}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Volume Attainment</span>
+                                    <span class={comparisonPeriodComp.volBadge}>{comparisonPeriodComp.volAttain}%</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Target Yield</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.yieldTarget}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Attained Yield</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.yieldAttained}</span>
+                                </div>
+                                <div class="comp-metric-row">
+                                    <span class="comp-metric-label">Expected Potential Revenue</span>
+                                    <span class="comp-metric-val">{comparisonPeriodComp.epr}</span>
+                                </div>
+                            </template>
+                        </div>
+
+                    </div>
+                </div>
+            </template>
+
+            <!-- ── Period Table ───────────────────────────────────────────────── -->
+            <template if:true={showTable}>
+                <section class="atd-section">
+                    <div class="atd-sec-header">
+                        <h2 class="atd-sec-title">{tableTitle}</h2>
+                        <button class="download-excel-btn" type="button" onclick={handleDownloadExcel}>&#x2193; Download Excel</button>
+                    </div>
+                    <div class="atd-table-scroll">
+                        <table class="atd-table">
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" class="atd-th-target">Account Target</th>
+                                    <th rowspan="2" class="atd-th-name th-sort"
+                                        data-field="periodLabel" data-type="text" onclick={handleSort}>
+                                        Period<span class="sort-arrow">{periodArrow}</span>
+                                    </th>
+                                    <template if:true={showMemberCol}>
+                                        <th rowspan="2" class="atd-th-member">Team Member</th>
+                                    </template>
+                                    <th colspan="3" class="th-group col-rev">Revenue (in Lakhs)</th>
+                                    <th colspan="3" class="th-group col-vol">Volume (in Tons)</th>
+                                    <th colspan="2" class="th-group col-yield">Yield</th>
+                                    <th rowspan="2" class="th-group col-epr">Exp. Potential Rev.</th>
+                                    <th rowspan="2" class="th-history"></th>
+                                </tr>
+                                <tr>
+                                    <th class="th-sort col-rev" data-field="revenueTarget" data-type="number" onclick={handleSort}>
+                                        Target<span class="sort-arrow">{revTargetArrow}</span>
+                                    </th>
+                                    <th class="th-sort col-rev" data-field="revenueAchievement" data-type="number" onclick={handleSort}>
+                                        Achieved<span class="sort-arrow">{revAchievedArrow}</span>
+                                    </th>
+                                    <th class="th-sort col-rev" data-field="revenueAttainment" data-type="number" onclick={handleSort}>
+                                        Attainment<span class="sort-arrow">{revAttainArrow}</span>
+                                    </th>
+                                    <th class="th-sort col-vol" data-field="volumeTarget" data-type="number" onclick={handleSort}>
+                                        Target<span class="sort-arrow">{volTargetArrow}</span>
+                                    </th>
+                                    <th class="th-sort col-vol" data-field="volumeAchievement" data-type="number" onclick={handleSort}>
+                                        Achieved<span class="sort-arrow">{volAchievedArrow}</span>
+                                    </th>
+                                    <th class="th-sort col-vol" data-field="volumeAttainment" data-type="number" onclick={handleSort}>
+                                        Attainment<span class="sort-arrow">{volAttainArrow}</span>
+                                    </th>
+                                    <th class="col-yield">Target Yield</th>
+                                    <th class="col-yield">Attained Yield</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={sortedTableRows} for:item="row">
+                                    <tr key={row.id}>
+                                        <td class="td-target">
+                                            <a href={row.recordUrl} target="_blank">{row.name}</a>
+                                        </td>
+                                        <td class="td-period">{row.periodLabel}</td>
+                                        <template if:true={showMemberCol}>
+                                            <td class="td-member">{row.teamMemberName}</td>
+                                        </template>
+                                        <td class="num-cell col-rev">{row.revTarget}</td>
+                                        <td class="num-cell col-rev">{row.revAchieved}</td>
+                                        <td class="col-rev"><span class={row.revBadge}>{row.revAttain}%</span></td>
+                                        <td class="num-cell col-vol">{row.volTarget}</td>
+                                        <td class="num-cell col-vol">{row.volAchieved}</td>
+                                        <td class="col-vol"><span class={row.volBadge}>{row.volAttain}%</span></td>
+                                        <td class="num-cell col-yield">{row.yieldTarget}</td>
+                                        <td class="num-cell col-yield">{row.yieldAttained}</td>
+                                        <td class="num-cell col-epr">{row.epr}</td>
+                                        <td class="td-action">
+                                            <button
+                                                class="history-btn"
+                                                data-id={row.id}
+                                                data-period={row.periodLabel}
+                                                onclick={handleViewHistory}>
+                                                View History
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </template>
+
+            <!-- ── Target Snapshot Comparison ────────────────────────────────── -->
+            <template if:true={showSnapshotSection}>
+                <section class="atd-section atd-snapshot">
+                    <div class="atd-sec-header">
+                        <div>
+                            <h2 class="atd-sec-title">Target Snapshot Comparison</h2>
+                            <p class="snapshot-sub">Pick two dates to see what the target was at each point in history.</p>
+                        </div>
+                    </div>
+
+                    <div class="snapshot-controls">
+                        <template if:true={showRecordPicker}>
+                            <lightning-combobox
+                                class="snapshot-record-picker"
+                                label="Account Target"
+                                placeholder="Select period / team member"
+                                value={selectedSnapshotRecordId}
+                                options={snapshotRecordOptions}
+                                onchange={handleSnapshotRecordChange}>
+                            </lightning-combobox>
+                        </template>
+                        <lightning-input
+                            class="snapshot-date"
+                            type="date"
+                            label="Date A"
+                            value={snapshotDateA}
+                            max={todayStr}
+                            onchange={handleDateAChange}>
+                        </lightning-input>
+                        <lightning-input
+                            class="snapshot-date"
+                            type="date"
+                            label="Date B"
+                            value={snapshotDateB}
+                            max={todayStr}
+                            onchange={handleDateBChange}>
+                        </lightning-input>
+                        <div class="snapshot-btn-wrap">
+                            <button
+                                class="snapshot-compare-btn"
+                                disabled={snapshotCompareDisabled}
+                                onclick={handleSnapshotCompare}>
+                                Compare
+                            </button>
+                        </div>
+                    </div>
+
+                    <template if:true={snapshotLoading}>
+                        <div class="loading-box">
+                            <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+                        </div>
+                    </template>
+
+                    <template if:true={showSnapshotResult}>
+                        <div class="snapshot-context">
+                            <span class="snapshot-context-period">{snapshotResult.periodLabel}</span>
+                            <template if:true={snapshotResult.teamMemberName}>
+                                <span class="snapshot-context-sep">·</span>
+                                <span class="snapshot-context-member">{snapshotResult.teamMemberName}</span>
+                            </template>
+                        </div>
+
+                        <div class="snapshot-result-strip">
+
+                            <!-- Date A column -->
+                            <div class="snapshot-block snapshot-block-a">
+                                <div class="snapshot-block-date">{snapshotDateA}</div>
+                                <template if:true={snapshotResult.noteA}>
+                                    <p class="snapshot-note">{snapshotResult.noteA}</p>
+                                </template>
+                                <template if:false={snapshotResult.noteA}>
+                                    <div class="snapshot-group-label">Revenue (in Lakhs)</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.revTargetA}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Achieved</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.revAchievedA}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attainment</span>
+                                        <span class={snapshotResult.revAttainBadgeA}>{snapshotResult.revAttainA}</span>
+                                    </div>
+                                    <div class="snapshot-group-label snapshot-group-label-vol">Volume (in Tons)</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.volTargetA}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Achieved</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.volAchievedA}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attainment</span>
+                                        <span class={snapshotResult.volAttainBadgeA}>{snapshotResult.volAttainA}</span>
+                                    </div>
+                                    <div class="snapshot-group-label snapshot-group-label-yield">Yield</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target Yield</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.yieldTargetA}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attained Yield</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.yieldAttainedA}</span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="snapshot-vs-col">
+                                <div class="comp-vs-circle">VS</div>
+                            </div>
+
+                            <!-- Date B column -->
+                            <div class="snapshot-block snapshot-block-b">
+                                <div class="snapshot-block-date">{snapshotDateB}</div>
+                                <template if:true={snapshotResult.noteB}>
+                                    <p class="snapshot-note">{snapshotResult.noteB}</p>
+                                </template>
+                                <template if:false={snapshotResult.noteB}>
+                                    <div class="snapshot-group-label">Revenue (in Lakhs)</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.revTargetB}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Achieved</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.revAchievedB}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attainment</span>
+                                        <span class={snapshotResult.revAttainBadgeB}>{snapshotResult.revAttainB}</span>
+                                    </div>
+                                    <div class="snapshot-group-label snapshot-group-label-vol">Volume (in Tons)</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.volTargetB}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Achieved</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.volAchievedB}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attainment</span>
+                                        <span class={snapshotResult.volAttainBadgeB}>{snapshotResult.volAttainB}</span>
+                                    </div>
+                                    <div class="snapshot-group-label snapshot-group-label-yield">Yield</div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Target Yield</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.yieldTargetB}</span>
+                                    </div>
+                                    <div class="snapshot-metric-row">
+                                        <span class="snapshot-metric-label">Attained Yield</span>
+                                        <span class="snapshot-metric-val">{snapshotResult.yieldAttainedB}</span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="snapshot-vs-col">
+                                <div class="comp-vs-circle snapshot-delta-circle">Δ</div>
+                            </div>
+
+                            <!-- Delta column — always shows; JS returns "—" when either side is null -->
+                            <div class="snapshot-block snapshot-block-delta">
+                                <div class="snapshot-block-date">Growth / Decline (A → B)</div>
+                                <div class="snapshot-group-label">Revenue</div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Target</span>
+                                    <span class={snapshotResult.revTargetDeltaCls}>{snapshotResult.revTargetDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Achieved</span>
+                                    <span class={snapshotResult.revAchievedDeltaCls}>{snapshotResult.revAchievedDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Attainment</span>
+                                    <span class={snapshotResult.revAttainDeltaCls}>{snapshotResult.revAttainDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-group-label snapshot-group-label-vol">Volume</div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Target</span>
+                                    <span class={snapshotResult.volTargetDeltaCls}>{snapshotResult.volTargetDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Achieved</span>
+                                    <span class={snapshotResult.volAchievedDeltaCls}>{snapshotResult.volAchievedDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Attainment</span>
+                                    <span class={snapshotResult.volAttainDeltaCls}>{snapshotResult.volAttainDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-group-label snapshot-group-label-yield">Yield</div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Target Yield</span>
+                                    <span class={snapshotResult.yieldTargetDeltaCls}>{snapshotResult.yieldTargetDeltaDisplay}</span>
+                                </div>
+                                <div class="snapshot-metric-row">
+                                    <span class="snapshot-metric-label">Attained Yield</span>
+                                    <span class={snapshotResult.yieldAttainedDeltaCls}>{snapshotResult.yieldAttainedDeltaDisplay}</span>
+                                </div>
+                            </div>
+
+                        </div>
+                    </template>
+
+                </section>
+            </template>
+
+            <!-- ── Empty state ────────────────────────────────────────────────── -->
+            <template if:true={isEmpty}>
+                <div class="empty-state">{emptyMessage}</div>
+            </template>
+
+        </template>
+
+        <!-- ── History Modal ──────────────────────────────────────────────────── -->
+        <template if:true={showHistoryModal}>
+            <div class="modal-backdrop" onclick={handleBackdropClick}>
+                <div class="modal-box" onclick={handleModalContentClick}>
+                    <div class="modal-header">
+                        <div>
+                            <h2 class="modal-title">Target History</h2>
+                            <p class="modal-subtitle">{historyPeriodLabel}</p>
+                        </div>
+                        <button class="modal-close-btn" onclick={closeHistoryModal}>×</button>
+                    </div>
+                    <div class="modal-body">
+                        <template if:true={historyLoading}>
+                            <div class="loading-box">
+                                <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+                            </div>
+                        </template>
+                        <template if:false={historyLoading}>
+                            <template if:true={hasHistoryEntries}>
+                                <div class="history-timeline">
+                                    <template for:each={historyEntries} for:item="h">
+                                        <div key={h.uniqueKey} class="history-entry">
+                                            <div class="history-dot"></div>
+                                            <div class="history-content">
+                                                <div class="history-meta">
+                                                    <span class="history-date">{h.formattedDate}</span>
+                                                    <span class="history-by">by {h.changedBy}</span>
+                                                </div>
+                                                <div class="history-change">
+                                                    <span class="history-field-label">{h.fieldLabel}</span>
+                                                    <span class="history-old">{h.oldDisplay}</span>
+                                                    <span class="history-arrow">→</span>
+                                                    <span class="history-new">{h.newDisplay}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template if:false={hasHistoryEntries}>
+                                <div class="history-empty">
+                                    <lightning-icon icon-name="utility:check" size="medium" variant="success"></lightning-icon>
+                                    <p>Target set once — no revisions found for this period.</p>
+                                </div>
+                            </template>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+    </div>
+</template>

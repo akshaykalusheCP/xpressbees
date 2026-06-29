@@ -1,0 +1,58 @@
+<template>
+    <div class="slds-form-element">
+        <lightning-file-upload
+            label={label}
+            name="contractFileUploader"
+            record-id={recordId}
+            accept={acceptedFormats}
+            multiple={allowMultiple}
+            onuploadfinished={handleUploadFinished}>
+        </lightning-file-upload>
+
+        <template if:true={hasFiles}>
+            <div class="uploaded-files slds-m-top_medium">
+                <div class="slds-text-title_caps slds-m-bottom_x-small">
+                    Uploaded Files
+                </div>
+                <ul class="slds-has-dividers_around-space" aria-label="Uploaded files">
+                    <template for:each={files} for:item="file">
+                        <li key={file.documentId} class="slds-item uploaded-file-row">
+                            <div class="slds-media slds-media_center">
+                                <div class="slds-media__figure">
+                                    <lightning-icon
+                                        icon-name="doctype:attachment"
+                                        size="small"
+                                        alternative-text="File">
+                                    </lightning-icon>
+                                </div>
+                                <div class="slds-media__body file-details">
+                                    <button
+                                        class="slds-button slds-button_reset file-name"
+                                        type="button"
+                                        data-id={file.documentId}
+                                        title={file.name}
+                                        onclick={previewFile}>
+                                        {file.name}
+                                    </button>
+                                    <div class="slds-text-body_small slds-text-color_weak">
+                                        {file.statusText}
+                                    </div>
+                                </div>
+                                <div class="slds-media__figure slds-media__figure_reverse">
+                                    <lightning-button-icon
+                                        icon-name="utility:preview"
+                                        variant="bare"
+                                        alternative-text="Preview file"
+                                        title="Preview file"
+                                        data-id={file.documentId}
+                                        onclick={previewFile}>
+                                    </lightning-button-icon>
+                                </div>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
+    </div>
+</template>

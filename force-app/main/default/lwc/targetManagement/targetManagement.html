@@ -1,0 +1,828 @@
+<template>
+    <lightning-card icon-name="standard:target">
+        <span slot="title">{cardTitle}</span>
+
+        <!-- Spinner overlay -->
+        <template if:true={saving}>
+            <div class="spinner-overlay">
+                <lightning-spinner alternative-text="Saving..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <div class="page-wrap slds-p-around_medium">
+
+            <!-- No access message -->
+            <template if:true={showNoAccess}>
+                <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_medium" role="alert">
+                    <lightning-icon icon-name="utility:lock" size="x-small" class="slds-m-right_x-small"></lightning-icon>
+                    <span>You don't have access to manage targets at this level.</span>
+                </div>
+            </template>
+
+            <!-- ══════════════════════════════════════════════════════════════
+                 STANDARD MODE  (AOP entry form)
+                 Shown standalone and on zone record page
+                 ══════════════════════════════════════════════════════════════ -->
+            <template if:true={showStandardForm}>
+
+                <!-- SECTION 1 – SETUP -->
+                <!-- ═══════════════════════════════════════════════════════════════════
+                    SECTION 1 – SETUP (updated)
+                    
+                    Changes vs previous version:
+                    - Level dropdown: always shown, but DISABLED when zoneRecordMode
+                    - Zone dropdown: hidden when zoneRecordMode (unchanged)
+                ═════════════════════════════════════════════════════════════ -->
+
+                <!-- SECTION 1 – SETUP -->
+                <div class="card-section">
+                    <div class="section-header">
+                        <span class="section-badge">1</span>
+                        <h2 class="section-title">Setup</h2>
+                    </div>
+
+                    <!-- Zone record context: show locked banner, hide dropdowns -->
+                    <template if:true={zoneRecordMode}>
+                        <div class="context-banner slds-m-bottom_small">
+                            <lightning-icon icon-name="utility:location" size="x-small" class="slds-m-right_x-small">
+                            </lightning-icon>
+                            <span>Setting target for zone: <strong>{zoneName}</strong></span>
+                        </div>
+                    </template>
+
+                    <div class="slds-grid slds-wrap slds-gutters_small">
+
+                        <!-- Level dropdown — hidden in zoneRecordMode -->
+                        <template if:false={zoneRecordMode}>
+                            <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                                <lightning-combobox label="Target Level" placeholder="Select level" value={form.level}
+                                    options={levelOptions} onchange={handleLevelChange} required>
+                                </lightning-combobox>
+                            </div>
+                        </template>
+
+                        <!-- Period Type — always shown -->
+                        <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                            <lightning-combobox label="Period Type" value={form.period} options={periodOptions}
+                                onchange={handlePeriodChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Year — always shown -->
+                        <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                            <lightning-combobox label="Year" value={selectedYear} options={yearOptions}
+                                onchange={handleYearChange}>
+                            </lightning-combobox>
+                        </div>
+
+                        <!-- Zone dropdown — hidden in zoneRecordMode and All Zones mode -->
+                        <template if:true={showZoneDropdown}>
+                            <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                                <lightning-combobox label="Zone" placeholder="Select zone" value={selectedZoneId}
+                                    options={zoneOptions} onchange={handleZoneChange} required>
+                                </lightning-combobox>
+                            </div>
+                        </template>
+
+                        <!-- Territory dropdown — never shown in zoneRecordMode -->
+                        <template if:false={zoneRecordMode}>
+                            <template if:true={showTerritoryDropdown}>
+                                <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                                    <lightning-combobox label="Territory" placeholder="Select territory"
+                                        value={selectedTerritoryId} options={territoryOptions}
+                                        onchange={handleTerritoryChange} disabled={noZoneSelected} required>
+                                    </lightning-combobox>
+                                </div>
+                            </template>
+                        </template>
+
+                        <!-- Member dropdown — never shown in zoneRecordMode -->
+                        <template if:false={zoneRecordMode}>
+                            <template if:true={showMemberDropdown}>
+                                <div class="slds-col slds-size_1-of-2 slds-large-size_1-of-4">
+                                    <lightning-combobox label="Team Member" placeholder="Select member"
+                                        value={selectedMemberId} options={memberOptions} onchange={handleMemberChange}
+                                        disabled={noTerritorySelected} required>
+                                    </lightning-combobox>
+                                </div>
+                            </template>
+                        </template>
+
+                    </div>
+                </div>
+
+                <!-- SECTION 2 – PERIOD SELECTOR -->
+                <template if:true={showPeriodSection}>
+                    <div class="card-section slds-m-top_medium">
+                        <div class="section-header">
+                            <span class="section-badge">2</span>
+                            <h2 class="section-title">Select Periods &amp; Set Targets</h2>
+                        </div>
+
+                        <!-- Tile grid (Monthly / Quarterly) -->
+                        <template if:true={showTileGrid}>
+                            <p class="tile-hint">Click to select periods. Past periods are disabled.</p>
+                            <div class={tileGridClass}>
+                                <template for:each={periodTiles} for:item="tile">
+                                    <div key={tile.label} class={tile.tileClass} data-label={tile.label}
+                                        onclick={handleTileClick}>
+                                        {tile.shortLabel}
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <!-- Standard period rows table (single zone) -->
+                        <template if:true={showStandardPeriodRows}>
+                            <table class="tm-table slds-m-top_medium">
+                                <thead>
+                                    <tr>
+                                        <th class="col-period">Period</th>
+                                        <th class="col-num">AOP Revenue Target (In Lakhs)</th>
+                                        <th class="col-num">AOP Volume Target (In Tons)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={periodRows} for:item="row">
+                                        <tr key={row.label}>
+                                            <td><span class="period-pill">{row.label}</span></td>
+                                            <td>
+                                                <lightning-input type="number" label="Revenue" variant="label-hidden"
+                                                    value={row.revenue} min="0" step="0.01" formatter="decimal"
+                                                    data-label={row.label} data-field="revenue"
+                                                    onchange={handlePeriodRowChange}>
+                                                </lightning-input>
+                                            </td>
+                                            <td>
+                                                <lightning-input type="number" label="Volume" variant="label-hidden"
+                                                    value={row.volume} min="0" step="1" data-label={row.label}
+                                                    data-field="volume" onchange={handlePeriodRowChange}>
+                                                </lightning-input>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </template>
+
+                        <!-- All Zones table (CEO bulk AOP entry) -->
+                        <template if:true={showAllZoneTable}>
+                            <table class="tm-table slds-m-top_medium">
+                                <thead>
+                                    <tr>
+                                        <th class="col-zone">Zone</th>
+                                        <th class="col-period">Period</th>
+                                        <th class="col-num">AOP Revenue Target (In Lakhs)</th>
+                                        <th class="col-num">AOP Volume Target (In Tons)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={allZoneFlatRows} for:item="row">
+                                        <tr key={row.key}>
+                                            <td>
+                                                <template if:true={row.showZoneName}>
+                                                    <span class="child-name">{row.zoneName}</span>
+                                                </template>
+                                            </td>
+                                            <td><span class="period-pill">{row.label}</span></td>
+                                            <td>
+                                                <lightning-input type="number" label="Revenue" variant="label-hidden"
+                                                    value={row.revenue} min="0" step="0.01" formatter="decimal"
+                                                    data-zone-id={row.zoneId} data-label={row.label}
+                                                    data-field="revenue" onchange={handleAllZoneRowChange}>
+                                                </lightning-input>
+                                            </td>
+                                            <td>
+                                                <lightning-input type="number" label="Volume" variant="label-hidden"
+                                                    value={row.volume} min="0" step="1"
+                                                    data-zone-id={row.zoneId} data-label={row.label}
+                                                    data-field="volume" onchange={handleAllZoneRowChange}>
+                                                </lightning-input>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </template>
+
+                        <template if:false={hasPeriodRows}>
+                            <template if:false={isAnnual}>
+                                <div class="empty-periods">Click a period above to add it to your target.</div>
+                            </template>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- SECTION 3 – CASCADE / SPLIT -->
+                <template if:true={showSplitSection}>
+                    <div class="card-section slds-m-top_medium">
+                        <div class="section-header slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                            <div class="slds-grid slds-grid_vertical-align-center" style="gap:10px">
+                                <span class="section-badge">3</span>
+                                <h2 class="section-title">Cascade to {childLevelLabel}</h2>
+                            </div>
+                            <lightning-radio-group label="" name="splitMode" type="button" value={form.splitMode}
+                                options={splitOptions} onchange={handleSplitModeChange}>
+                            </lightning-radio-group>
+                        </div>
+
+                        <template if:false={isCustomSplit}>
+                            <div class="info-box slds-m-top_small">
+                                <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_x-small">
+                                </lightning-icon>
+                                Revenue and volume will be divided equally across all {childLevelLabel} records.
+                            </div>
+                        </template>
+
+                        <template if:true={isCustomSplit}>
+                            <template if:true={loadingSplit}>
+                                <div class="loading-box slds-m-top_small">
+                                    <lightning-spinner alternative-text="Loading..." size="small"></lightning-spinner>
+                                </div>
+                            </template>
+                            <template if:true={noChildRecords}>
+                                <div class="warn-box slds-m-top_small">No {childLevelLabel} records found under this
+                                    selection.</div>
+                            </template>
+                            <template if:false={loadingSplit}>
+                                <template if:true={splitRows.length}>
+                                    <div class="totals-row slds-m-top_small slds-m-bottom_small">
+                                        <span class="total-label">Parent Total:</span>
+                                        <span class="total-value">Rev <strong>{totalPeriodRevenue}</strong></span>
+                                        <span class="total-sep">·</span>
+                                        <span class="total-value">Vol <strong>{totalPeriodVolume}</strong></span>
+                                        <span class="total-sep">|</span>
+                                        <span class={splitRevenueRemainingClass}>{splitRevenueRemainingLabel}</span>
+                                        <span class="total-sep">·</span>
+                                        <span class={splitVolumeRemainingClass}>{splitVolumeRemainingLabel}</span>
+                                    </div>
+                                    <table class="tm-table">
+                                        <thead>
+                                            <tr>
+                                                <th>{childLevelLabel}</th>
+                                                <th class="col-num">Revenue Target (In Lakhs)</th>
+                                                <th class="col-num">Volome Target (In Tons)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template for:each={splitRows} for:item="row">
+                                                <tr key={row.childId}>
+                                                    <td>
+                                                        <span class="child-name">{row.childName}</span>
+                                                        <span class="level-pill">{row.level}</span>
+                                                    </td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Revenue"
+                                                            variant="label-hidden" value={row.revenue} min="0"
+                                                            step="0.01" formatter="decimal" data-id={row.childId}
+                                                            data-field="revenue" onchange={handleSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Volume"
+                                                            variant="label-hidden" value={row.volume} min="0" step="1"
+                                                            data-id={row.childId} data-field="volume"
+                                                            onchange={handleSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </template>
+                            </template>
+                        </template>
+                    </div>
+                </template>
+
+                <!-- Duplicate banner -->
+                <template if:true={showDuplicateBanner}>
+                    <div class="duplicate-banner slds-m-top_medium">
+                        <div class="banner-left">
+                            <lightning-icon icon-name="utility:warning" size="small" class="slds-m-right_small">
+                            </lightning-icon>
+                            <span>{duplicateBannerMessage}</span>
+                        </div>
+                        <lightning-button-icon icon-name="utility:close" variant="bare" size="small"
+                            alternative-text="Dismiss" onclick={handleDismissBanner}>
+                        </lightning-button-icon>
+                    </div>
+                </template>
+
+                <!-- Save button -->
+                <template if:true={showPeriodSection}>
+                    <div class="slds-m-top_large slds-text-align_right">
+                        <lightning-button label="Save &amp; Cascade" variant="brand" icon-name="utility:save"
+                            disabled={saveDisabled} onclick={handleSave}>
+                        </lightning-button>
+                    </div>
+                </template>
+
+            </template><!-- /showStandardForm -->
+
+            <!-- ══════════════════════════════════════════════════════════════
+                 DISTRIBUTION SECTION
+                 Shown on zone record page (below AOP form) and territory page
+                 ══════════════════════════════════════════════════════════════ -->
+            <template if:true={showDistributionSection}>
+
+                <!-- Divider shown only on zone record page (both sections visible) -->
+                <template if:true={zoneRecordMode}>
+                    <div class="section-divider slds-m-top_large slds-m-bottom_medium">
+                        <hr />
+                        <span class="divider-label">Step 2 — Distribute Actual Targets to Territories</span>
+                    </div>
+                </template>
+
+                <!-- Loading -->
+                <template if:true={distLoading}>
+                    <div class="loading-box">
+                        <lightning-spinner alternative-text="Loading..." size="small"></lightning-spinner>
+                    </div>
+                </template>
+
+                <template if:false={distLoading}>
+
+                    <!-- Context banner -->
+                    <div class="context-banner slds-m-bottom_medium">
+                        <lightning-icon icon-name="utility:location" size="x-small" class="slds-m-right_x-small">
+                        </lightning-icon>
+                        <template if:true={isZoneDist}>
+                            <span>Distributing targets for zone: <strong>{zoneName}</strong></span>
+                        </template>
+                        <template if:true={isTerritoryDist}>
+                            <span>Distributing targets for territory: <strong>{distTerritoryName}</strong></span>
+                        </template>
+                    </div>
+
+                    <template if:true={isTerritoryDist}>
+                        <template if:true={distHasTsm}>
+                            <div class="context-banner tsm-banner slds-m-bottom_medium">
+                                <lightning-icon icon-name="utility:groups" size="x-small" class="slds-m-right_x-small">
+                                </lightning-icon>
+                                <span>Setting target for <strong>{distTsmName}</strong>'s team</span>
+                            </div>
+                        </template>
+                    </template>
+
+                    <!-- No targets found -->
+                    <template if:false={distTargetRowsExist}>
+                        <div class="warn-box">
+                            <template if:true={isZoneDist}>
+                                No AOP targets have been set for this zone yet. Set AOP targets above first.
+                            </template>
+                            <template if:true={isTerritoryDist}>
+                                No targets have been set for this territory yet. A Zone Manager must set targets first.
+                            </template>
+                        </div>
+                    </template>
+
+                    <template if:true={distTargetRowsExist}>
+
+                        <!-- Select periods to distribute -->
+                        <div class="card-section slds-m-bottom_medium">
+                            <div class="section-header">
+                                <span class="section-badge">1</span>
+                                <h2 class="section-title">Select Periods to Distribute</h2>
+                                <div class="slds-col_bump-left dist-actions">
+                                    <lightning-button label="Select All" variant="base" onclick={handleSelectAllDist}>
+                                    </lightning-button>
+                                    <lightning-button label="Clear" variant="base" onclick={handleClearDistSelection}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+
+                            <table class="tm-table">
+                                <thead>
+                                    <tr>
+                                        <th class="col-check"></th>
+                                        <th>Period</th>
+                                        <th class="col-num">AOP Rev</th>
+                                        <th class="col-num">Actual Rev</th>
+                                        <th class="col-num">Rev Diff</th>
+                                        <th class="col-num">AOP Vol</th>
+                                        <th class="col-num">Actual Vol</th>
+                                        <th class="col-num">Vol Diff</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={distTargetRowsDisplay} for:item="row">
+                                        <tr key={row.Id} class={row.rowClass} data-label={row.Period_Label__c}
+                                            onclick={handleDistRowSelect}>
+                                            <td class="col-check">
+                                                <span class="check-icon">
+                                                    <template if:true={row.isSelected}>✓</template>
+                                                </span>
+                                            </td>
+                                            <td><span class="period-pill">{row.Period_Label__c}</span></td>
+                                            <td class="num-cell muted-num">{row.aopRevenue}</td>
+                                            <!-- Actual Rev: editable for both zone and territory -->
+                                            <td onclick={handleInputClick}>
+                                                <lightning-input type="number" label="Actual Rev"
+                                                    variant="label-hidden" value={row.desiredRevenue}
+                                                    min={row.aopRevenue} step="0.01" formatter="decimal"
+                                                    data-label={row.Period_Label__c}
+                                                    data-field="Revenue_Target__c"
+                                                    onchange={handleDistActualChange}>
+                                                </lightning-input>
+                                            </td>
+                                            <td class={row.revenueVarianceClass}>{row.revenueVariance}</td>
+                                            <td class="num-cell muted-num">{row.aopVolume}</td>
+                                            <!-- Actual Vol: editable for both zone and territory -->
+                                            <td onclick={handleInputClick}>
+                                                <lightning-input type="number" label="Actual Vol"
+                                                    variant="label-hidden" value={row.desiredVolume}
+                                                    min={row.aopVolume} step="1"
+                                                    data-label={row.Period_Label__c}
+                                                    data-field="Volumne_Target__c"
+                                                    onchange={handleDistActualChange}>
+                                                </lightning-input>
+                                            </td>
+                                            <td class={row.volumeVarianceClass}>{row.volumeVariance}</td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+
+                            <!-- Selection summary -->
+                            <template if:true={distHasSelection}>
+                                <div class="selection-summary slds-m-top_small">
+                                    <span>Selected total →</span>
+                                    <strong>Revenue: {distSelectedRevenue}</strong>
+                                    <span>·</span>
+                                    <strong>Volume: {distSelectedVolume}</strong>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- Split mode + allocation -->
+                        <template if:true={distHasSelection}>
+                            <div class="card-section">
+                                <div class="section-header slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
+                                    <div class="slds-grid slds-grid_vertical-align-center" style="gap:10px">
+                                        <span class="section-badge">2</span>
+                                        <h2 class="section-title">Distribute to {distChildLabel}</h2>
+                                    </div>
+                                    <lightning-radio-group label="" name="distSplitMode" type="button"
+                                        value={distSplitMode} options={splitOptions} onchange={handleDistSplitModeChange}>
+                                    </lightning-radio-group>
+                                </div>
+
+                                <!-- Equal split info -->
+                                <template if:false={isDistCustomSplit}>
+                                    <div class="info-box slds-m-top_small">
+                                        <lightning-icon icon-name="utility:info" size="x-small"
+                                            class="slds-m-right_x-small"></lightning-icon>
+                                        Actual revenue and volume will be split equally across all {distChildCount} {distChildLabel}.
+                                    </div>
+                                </template>
+
+                                <!-- Custom split -->
+                                <template if:true={isDistCustomSplit}>
+                                    <div class="totals-row slds-m-top_small slds-m-bottom_small">
+                                        <span class="total-label">Desired to allocate:</span>
+                                        <span class="total-value">Rev <strong>{distSelectedRevenue}</strong></span>
+                                        <span class="total-sep">·</span>
+                                        <span class="total-value">Vol <strong>{distSelectedVolume}</strong></span>
+                                        <span class="total-sep">|</span>
+                                        <span class={distSplitRevenueRemainingClass}>{distSplitRevenueRemainingLabel}</span>
+                                        <span class="total-sep">·</span>
+                                        <span class={distSplitVolumeRemainingClass}>{distSplitVolumeRemainingLabel}</span>
+                                    </div>
+
+                                    <table class="tm-table">
+                                        <thead>
+                                            <tr>
+                                                <th>{distChildLabel}</th>
+                                                <th class="col-num">Revenue Target (In Lakhs)</th>
+                                                <th class="col-num">Volume Target (In Tons)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template for:each={distSplitRows} for:item="row">
+                                                <tr key={row.childId}>
+                                                    <td><span class="child-name">{row.childName}</span></td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Revenue"
+                                                            variant="label-hidden" value={row.revenue} min="0"
+                                                            step="0.01" formatter="decimal" data-id={row.childId}
+                                                            data-field="revenue" onchange={handleDistSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                    <td>
+                                                        <lightning-input type="number" label="Volume"
+                                                            variant="label-hidden" value={row.volume} min="0" step="1"
+                                                            data-id={row.childId} data-field="volume"
+                                                            onchange={handleDistSplitRowChange}>
+                                                        </lightning-input>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </template>
+
+                                <div class="slds-m-top_medium slds-text-align_right">
+                                    <lightning-button label={distButtonLabel} variant="brand"
+                                        icon-name="utility:forward" disabled={distSaveDisabled}
+                                        onclick={handleDistSave}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </template>
+
+                    </template>
+                </template>
+            </template><!-- /distribution section -->
+
+        </div><!-- /page-wrap -->
+    </lightning-card>
+
+    <!-- Duplicate confirm modal -->
+    <template if:true={showDuplicateModal}>
+        <section class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true">
+            <div class="slds-modal__container">
+
+                <header class="slds-modal__header slds-modal__header_empty">
+                    <div class="modal-header-content">
+                        <lightning-icon icon-name="utility:warning" size="medium" variant="warning"></lightning-icon>
+                        <h2 class="modal-title slds-m-top_x-small">Overwrite Existing Targets?</h2>
+                    </div>
+                </header>
+
+                <div class="slds-modal__content slds-p-around_medium">
+
+                    <!-- ── Member duplicate: enriched before/after table ── -->
+                    <template if:true={isMemberDuplicate}>
+                        <p class="slds-m-bottom_small">
+                            The following periods already have targets for this member.
+                            Review the changes before confirming:
+                        </p>
+
+                        <table class="impact-table">
+                            <thead>
+                                <tr>
+                                    <th>Period</th>
+                                    <th class="col-num">Current Revenue</th>
+                                    <th class="col-arrow"></th>
+                                    <th class="col-num">New Revenue</th>
+                                    <th class="col-num delta-col">Δ Revenue</th>
+                                    <th class="col-num">Current Volume</th>
+                                    <th class="col-arrow"></th>
+                                    <th class="col-num">New Volume</th>
+                                    <th class="col-num delta-col">Δ Volume</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={duplicateDetails} for:item="d">
+                                    <tr key={d.label} class="impact-row impact-row_changed">
+                                        <td><span class="period-pill">{d.label}</span></td>
+                                        <td class="num-cell">{d.existingRevenue}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{d.newRevenue}</td>
+                                        <td class={d.deltaRevenueClass}>{d.deltaRevenueLabel}</td>
+                                        <td class="num-cell">{d.existingVolume}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{d.newVolume}</td>
+                                        <td class={d.deltaVolumeClass}>{d.deltaVolumeLabel}</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+
+                        <!-- Parent cascade note (shown only when delta ≠ 0) -->
+                        <template if:true={memberDuplicateHasDelta}>
+                            <div class="impact-note slds-m-top_medium">
+                                <lightning-icon icon-name="utility:hierarchy" size="x-small"
+                                    class="slds-m-right_x-small"></lightning-icon>
+                                <span>
+                                Only the <strong>difference</strong> (Δ) will be applied to parent
+                                Territory and Zone targets — not the full new value.
+                            </span>
+                            </div>
+                        </template>
+                        <template if:false={memberDuplicateHasDelta}>
+                            <div class="impact-note slds-m-top_medium">
+                                <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_x-small">
+                                </lightning-icon>
+                                <span>No net change in value — parent Territory and Zone targets will not be modified.</span>
+                            </div>
+                        </template>
+                    </template>
+
+                    <!-- ── Zone / Territory duplicate: simple list (unchanged) ── -->
+                    <template if:false={isMemberDuplicate}>
+                        <p class="slds-m-bottom_small">
+                            The following periods already have targets and will be
+                            <strong>overwritten</strong>:
+                        </p>
+                        <div class="duplicate-pills">
+                            <template for:each={duplicateLabels} for:item="lbl">
+                                <span key={lbl} class="dup-period-pill">{lbl}</span>
+                            </template>
+                        </div>
+                        <p class="slds-m-top_small modal-note">This action cannot be undone.</p>
+                    </template>
+
+                </div>
+
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleDuplicateCancel}></lightning-button>
+                    <lightning-button label="Yes, Overwrite" variant="destructive" onclick={handleDuplicateConfirm}>
+                    </lightning-button>
+                </footer>
+
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+     REVERSE CASCADE IMPACT MODAL
+     Add this block right after the existing duplicate-confirm modal
+     (after the </template> that closes showDuplicateModal)
+     ═══════════════════════════════════════════════════════════════════ -->
+
+    <template if:true={showImpactModal}>
+        <section class="slds-modal slds-fade-in-open" role="dialog" aria-modal="true">
+            <div class="slds-modal__container impact-modal">
+
+                <header class="slds-modal__header">
+                    <div class="modal-header-content">
+                        <lightning-icon icon-name="utility:hierarchy" size="medium" variant="warning"></lightning-icon>
+                        <h2 class="modal-title slds-m-top_x-small">Cascading Target Impact</h2>
+                    </div>
+                    <p class="modal-subtitle slds-m-top_x-small">
+                        <template if:true={impactData.hasOverwrite}>
+                            This is an overwrite — only the <strong>net difference</strong> will be applied to parent
+                            records.
+                        </template>
+                        <template if:false={impactData.hasOverwrite}>
+                            Setting this target will also update the parent record(s) shown below.
+                        </template>
+                    </p>
+                </header>
+
+                <div class="slds-modal__content slds-p-around_medium">
+                    <table class="impact-table">
+                        <thead>
+                            <tr>
+                                <th class="col-level">Level</th>
+                                <th class="col-name">Record</th>
+                                <th class="col-num">Current Revenue</th>
+                                <th class="col-arrow"></th>
+                                <th class="col-num">New Revenue</th>
+                                <th class="col-num">Current Volume</th>
+                                <th class="col-arrow"></th>
+                                <th class="col-num">New Volume</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+
+                            <!-- ── MEMBER ROWS (Member level only) ── -->
+                            <template if:true={isMemberLevel}>
+                                <template for:each={impactMemberRows} for:item="mpr">
+                                    <tr key={mpr.label} class={mpr.rowClass}>
+                                        <td>
+                                            <template if:true={mpr.showBadge}>
+                                                <span class="level-badge level-member">Member</span>
+                                            </template>
+                                        </td>
+                                        <td class="impact-name">
+                                            <span class="period-pill">{mpr.label}</span>
+                                        </td>
+                                        <td class="num-cell">{mpr.existingRevenue}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{mpr.newRevenue}</td>
+                                        <td class="num-cell">{mpr.existingVolume}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{mpr.newVolume}</td>
+                                    </tr>
+                                </template>
+                            </template>
+
+                            <!-- ── TERRITORY ROWS (Territory level only) ── -->
+                            <template if:true={isTerritoryLevel}>
+                                <template for:each={impactTerritoryRows} for:item="tpr">
+                                    <tr key={tpr.label} class={tpr.rowClass}>
+                                        <td>
+                                            <template if:true={tpr.showBadge}>
+                                                <span class="level-badge level-territory">Territory</span>
+                                            </template>
+                                        </td>
+                                        <td class="impact-name">
+                                            <span class="period-pill">{tpr.label}</span>
+                                        </td>
+                                        <td class="num-cell">{tpr.existingRevenue}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{tpr.newRevenue}</td>
+                                        <td class="num-cell">{tpr.existingVolume}</td>
+                                        <td class="arrow-cell">→</td>
+                                        <td class="num-cell impact-new">{tpr.newVolume}</td>
+                                    </tr>
+                                </template>
+                            </template>
+
+                            <!-- ── Divider ── -->
+                            <tr class="impact-divider">
+                                <td colspan="8">
+                                    <span class="divider-label">↑ cascades up to parents ↓</span>
+                                </td>
+                            </tr>
+
+                            <!-- ── TERRITORY SUMMARY ROW (Member level only — two hops up) ── -->
+                            <template if:true={isMemberLevel}>
+                                <tr class={impactTerritoryRowClass}>
+                                    <td><span class="level-badge level-territory">Territory</span></td>
+                                    <td class="impact-name">{impactData.territoryName}</td>
+                                    <td class="num-cell">
+                                        <template if:true={impactData.territoryExists}>
+                                            {impactData.territoryCurrentRev}
+                                        </template>
+                                        <template if:false={impactData.territoryExists}>
+                                            <span class="new-badge">New</span>
+                                        </template>
+                                    </td>
+                                    <td class="arrow-cell">→</td>
+                                    <td class="num-cell impact-new">{impactData.territoryNewRev}</td>
+                                    <td class="num-cell">
+                                        <template if:true={impactData.territoryExists}>
+                                            {impactData.territoryCurrentVol}
+                                        </template>
+                                        <template if:false={impactData.territoryExists}>
+                                            <span class="new-badge">New</span>
+                                        </template>
+                                    </td>
+                                    <td class="arrow-cell">→</td>
+                                    <td class="num-cell impact-new">{impactData.territoryNewVol}</td>
+                                </tr>
+                            </template>
+
+                            <!-- ── ZONE ROW (always shown — top of hierarchy) ── -->
+                            <tr class={impactZoneRowClass}>
+                                <td><span class="level-badge level-zone">Zone</span></td>
+                                <td class="impact-name">{impactData.zoneName}</td>
+                                <td class="num-cell">
+                                    <template if:true={impactData.zoneExists}>
+                                        {impactData.zoneCurrentRev}
+                                    </template>
+                                    <template if:false={impactData.zoneExists}>
+                                        <span class="new-badge">New</span>
+                                    </template>
+                                </td>
+                                <td class="arrow-cell">→</td>
+                                <td class="num-cell impact-new">{impactData.zoneNewRev}</td>
+                                <td class="num-cell">
+                                    <template if:true={impactData.zoneExists}>
+                                        {impactData.zoneCurrentVol}
+                                    </template>
+                                    <template if:false={impactData.zoneExists}>
+                                        <span class="new-badge">New</span>
+                                    </template>
+                                </td>
+                                <td class="arrow-cell">→</td>
+                                <td class="num-cell impact-new">{impactData.zoneNewVol}</td>
+                            </tr>
+
+                        </tbody>
+                    </table>
+
+                    <div class="impact-note slds-m-top_medium">
+                        <lightning-icon icon-name="utility:info" size="x-small" class="slds-m-right_x-small">
+                        </lightning-icon>
+                        <span>
+                        <template if:true={impactData.hasOverwrite}>
+                            Only the <strong>net change</strong> will be applied to parent totals.
+                        </template>
+                        <template if:false={impactData.hasOverwrite}>
+                            Target values will be <strong>added</strong> to existing parent totals.
+                        </template>
+                        This action cannot be undone without manually editing the parent records.
+                    </span>
+                    </div>
+
+                    <template if:true={hasAccountTargets}>
+                        <div class="impact-note impact-note_account slds-m-top_small">
+                            <lightning-icon icon-name="utility:warning" size="x-small" variant="warning" class="slds-m-right_x-small"></lightning-icon>
+                            <span>
+                                This member has <strong>{impactData.accountTargetCount}</strong> account target(s) for the selected period(s).
+                                They will <strong>not</strong> be updated automatically — review them on the member's record if needed.
+                            </span>
+                        </div>
+                    </template>
+                </div>
+
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={handleImpactCancel}></lightning-button>
+                    <lightning-button label="Confirm &amp; Save" variant="brand" icon-name="utility:check"
+                        onclick={handleImpactConfirm}>
+                    </lightning-button>
+                </footer>
+
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+
+</template>
