@@ -62,6 +62,25 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public String  periodType;   // Period__c — shown in period column of accounts table
     }
 
+    public class ChartRow {
+        @AuraEnabled public String  tsm;
+        @AuraEnabled public String  zone;
+        @AuraEnabled public String  territory;
+        @AuraEnabled public Decimal budgetTarget;
+        @AuraEnabled public Decimal mtdTarget;
+        @AuraEnabled public Decimal mtdAchievement;
+        @AuraEnabled public Decimal prev1Achievement;
+        @AuraEnabled public Decimal prev2Achievement;
+        @AuraEnabled public Decimal prev3Achievement;
+        @AuraEnabled public String  currentMonthLabel;
+        @AuraEnabled public String  prev1Label;
+        @AuraEnabled public String  prev2Label;
+        @AuraEnabled public String  prev3Label;
+        @AuraEnabled public Decimal mtdAttainPct;
+        @AuraEnabled public Decimal currentRunRate;
+        @AuraEnabled public Decimal requiredRunRate;
+    }
+
     public class DashboardData {
         @AuraEnabled public Kpi kpi;             // totals of the node being viewed
         @AuraEnabled public List<KpiRow> rows;   // its children
@@ -947,5 +966,107 @@ public with sharing class TargetAnalyticsDashboardController {
             rows.add(k);
         }
         return rows;
+    }
+
+    // ─── Chart View ───────────────────────────────────────────────────────────
+
+    @AuraEnabled(cacheable=false)
+    public static List<ChartRow> getChartViewData() {
+        AccessScope sc = getScope();
+        if (sc.level == 'NONE') return new List<ChartRow>();
+
+        Date today = Date.today();
+        Integer yr  = today.year();
+        Integer mo  = today.month();
+        Integer dom = today.day();
+        Integer dim = Date.daysInMonth(yr, mo);
+
+        String[] MFULL  = new String[]{ 'January','February','March','April','May','June',
+                                        'July','August','September','October','November','December' };
+        String[] MSHORT = new String[]{ 'Jan','Feb','Mar','Apr','May','Jun',
+                                        'Jul','Aug','Sep','Oct','Nov','Dec' };
+
+        String curFull  = MFULL[mo-1]  + '-' + yr;
+        String curShort = MSHORT[mo-1] + '\'' + String.valueOf(yr).substring(2);
+
+        List<String> prevFull  = new List<String>();
+        List<String> prevShort = new List<String>();
+        for (Integer i = 1; i <= 3; i++) {
+            Integer pm = mo - i; Integer py = yr;
+            if (pm <= 0) { pm += 12; py--; }
+            prevFull.add(MFULL[pm-1]  + '-' + py);
+            prevShort.add(MSHORT[pm-1] + '\'' + String.valueOf(py).substring(2));
+        }
+
+        List<String> allLabels = new List<String>{ curFull };
+        allLabels.addAll(prevFull);
+
+        List<String> wheres = new List<String>{ 'Territory__c != null', 'Period_Label__c IN :allLabels' };
+        Map<String, Object> binds = new Map<String, Object>{ 'allLabels' => allLabels };
+
+        if (sc.level == 'ZONE') {
+            wheres.add('Territory__r.Zone_custom__c IN :scopeZoneIds');
+            binds.put('scopeZoneIds', sc.zoneIds);
+        } else if (sc.level == 'TERRITORY') {
+            wheres.add('Territory__c IN :scopeTerritoryIds');
+            binds.put('scopeTerritoryIds', sc.territoryIds);
+        } else if (sc.level == 'MEMBER') {
+            wheres.add('Territory__r.TSM__c = :memberId');
+            binds.put('memberId', sc.teamMemberId);
+        }
+
+        String q = 'SELECT Territory__c, Territory__r.Name, Territory__r.Zone_custom__r.Name, '
+                 + 'Territory__r.TSM__r.Name, Period_Label__c, Revenue_Target__c, Revenue_Achievement__c, '
+                 + 'Current_Run_Rate_Revenue__c, Required_Run_Rate_Revenue__c '
+                 + 'FROM Territory_Target__c WHERE ' + String.join(wheres, ' AND ')
+                 + ' ORDER BY Territory__r.Zone_custom__r.Name, Territory__r.Name';
+
+        List<Territory_Target__c> recs = (List<Territory_Target__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE);
+
+        Map<String, ChartRow> byTerritory = new Map<String, ChartRow>();
+        List<String> orderedIds = new List<String>();
+
+        for (Territory_Target__c r : recs) {
+            String tId = r.Territory__c;
+            if (!byTerritory.containsKey(tId)) {
+                ChartRow row      = new ChartRow();
+                row.tsm           = r.Territory__r.TSM__r != null ? r.Territory__r.TSM__r.Name : '';
+                row.zone          = r.Territory__r.Zone_custom__r != null ? r.Territory__r.Zone_custom__r.Name : '';
+                row.territory     = r.Territory__r != null ? r.Territory__r.Name : tId;
+                row.budgetTarget  = 0; row.mtdTarget       = 0; row.mtdAchievement  = 0;
+                row.prev1Achievement = 0; row.prev2Achievement = 0; row.prev3Achievement = 0;
+                row.mtdAttainPct  = 0; row.currentRunRate  = 0; row.requiredRunRate  = 0;
+                byTerritory.put(tId, row);
+                orderedIds.add(tId);
+            }
+            ChartRow row  = byTerritory.get(tId);
+            String pLabel = r.Period_Label__c;
+
+            if (pLabel == curFull) {
+                row.budgetTarget    = r.Revenue_Target__c       != null ? r.Revenue_Target__c       : 0;
+                row.mtdTarget       = dim > 0 ? (row.budgetTarget / dim * dom).setScale(2) : 0;
+                row.mtdAchievement  = r.Revenue_Achievement__c  != null ? r.Revenue_Achievement__c  : 0;
+                row.currentRunRate  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+                row.requiredRunRate = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+                row.mtdAttainPct    = row.mtdTarget > 0 ? (row.mtdAchievement / row.mtdTarget * 100).setScale(1) : 0;
+            } else if (pLabel == prevFull[0]) {
+                row.prev1Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+            } else if (pLabel == prevFull[1]) {
+                row.prev2Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+            } else if (pLabel == prevFull[2]) {
+                row.prev3Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+            }
+        }
+
+        List<ChartRow> result = new List<ChartRow>();
+        for (String tId : orderedIds) {
+            ChartRow row     = byTerritory.get(tId);
+            row.currentMonthLabel = curShort;
+            row.prev1Label   = prevShort[0];
+            row.prev2Label   = prevShort[1];
+            row.prev3Label   = prevShort[2];
+            result.add(row);
+        }
+        return result;
     }
 }

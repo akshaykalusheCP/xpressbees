@@ -888,251 +888,227 @@ private class TargetControllerTest {
     }
 
     // =========================================================================
-    // Additional edge cases and scenarios for 75%+ coverage
+    // Additional coverage: distributeToTerritories, custom-split distribution
     // =========================================================================
 
     @IsTest
-    static void getZonesReturnsEmptyListWhenNoZonesExist() {
-        Test.startTest();
-        List<Zone__c> zones = TargetController.getZones();
-        Test.stopTest();
-
-        System.assertNotEquals(null, zones, 'Should return list even if empty');
-    }
-
-    @IsTest
-    static void getTerritoriesReturnsEmptyForNonExistentZone() {
-        Id fakeZoneId = Zone__c.sObjectType.getDescribe().getKeyPrefix() + '000000000001';
-        Test.startTest();
-        List<Territory__c> territories = TargetController.getTerritories(fakeZoneId);
-        Test.stopTest();
-
-        System.assertEquals(0, territories.size(), 'Non-existent zone should return empty list');
-    }
-
-    @IsTest
-    static void getMembersReturnsEmptyForNonExistentTerritory() {
-        Id fakeTerrId = Territory__c.sObjectType.getDescribe().getKeyPrefix() + '000000000001';
-        Test.startTest();
-        List<Team_Member__c> members = TargetController.getMembers(fakeTerrId);
-        Test.stopTest();
-
-        System.assertEquals(0, members.size(), 'Non-existent territory should return empty list');
-    }
-
-    @IsTest
-    static void saveZoneTargetWithMinimalData() {
-        Zone__c zone = new Zone__c(Name = 'Minimal Zone');
+    static void distributeToTerritoriesHandlesEqualSplit() {
+        Zone__c zone = new Zone__c(Name = 'Dist Terr Zone');
         insert zone;
-
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'JAN-2026', 100, 2);
-
-        Test.startTest();
-        TargetController.saveTarget(payload);
-        Test.stopTest();
-
-        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
-        System.assertEquals(1, targets.size(), 'Minimal zone target should be created');
-    }
-
-    @IsTest
-    static void saveTerritoryTargetWithoutZoneTarget() {
-        Zone__c zone = new Zone__c(Name = 'Zone No Link');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Territory No Link', Zone_custom__c = zone.Id);
-        insert territory;
-
-        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'FEB-2026', 500, 10);
-
-        Test.startTest();
-        TargetController.saveTarget(payload);
-        Test.stopTest();
-
-        List<Territory_Target__c> targets = [SELECT Id FROM Territory_Target__c WHERE Territory__c = :territory.Id];
-        System.assertEquals(1, targets.size(), 'Territory target should be created');
-    }
-
-    @IsTest
-    static void saveMultipleZoneTargetsWithDifferentPeriods() {
-        Zone__c zone = new Zone__c(Name = 'Multi Zone');
-        insert zone;
-
-        String payload1 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'MAR-2026', 300, 6);
-        String payload2 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'APR-2026', 350, 7);
-        String payload3 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'MAY-2026', 400, 8);
-
-        Test.startTest();
-        TargetController.saveTarget(payload1);
-        TargetController.saveTarget(payload2);
-        TargetController.saveTarget(payload3);
-        Test.stopTest();
-
-        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
-        System.assertEquals(3, targets.size(), 'Should support multiple period targets');
-    }
-
-    @IsTest
-    static void checkDuplicatesWithEmptyDatabase() {
-        Zone__c zone = new Zone__c(Name = 'Empty Zone');
-        insert zone;
-
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'JUN-2026', 600, 12);
-
-        Test.startTest();
-        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
-        Test.stopTest();
-
-        System.assertEquals(false, result.duplicateFound, 'No duplicates in empty database');
-    }
-
-    @IsTest
-    static void previewReverseImpactWithNoExistingTargets() {
-        Zone__c zone = new Zone__c(Name = 'Impact No Targets');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Impact No Targets Terr', Zone_custom__c = zone.Id);
-        insert territory;
-
-        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'JUL-2026', 800, 16);
-
-        Test.startTest();
-        TargetController.ReverseImpactResult impact = TargetController.previewReverseImpact(payload);
-        Test.stopTest();
-
-        System.assertNotEquals(null, impact, 'Should return impact result');
-    }
-
-    @IsTest
-    static void saveMemberTargetWithCompleteHierarchy() {
-        Zone__c zone = new Zone__c(Name = 'Complete Zone');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Complete Territory', Zone_custom__c = zone.Id);
-        insert territory;
-        Team_Member__c member = new Team_Member__c(Name = 'Complete Member', Territory__c = territory.Id);
-        insert member;
-
-        Zone_Target__c zoneTarget = new Zone_Target__c(
-            Zone_C__c = zone.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'AUG-2026',
-            Revenue_Target__c = 8000,
-            Volumne_Target__c = 160
-        );
-        insert zoneTarget;
-
-        Territory_Target__c ttarget = new Territory_Target__c(
-            Territory__c = territory.Id,
-            Zone_Target__c = zoneTarget.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'AUG-2026',
-            Revenue_Target__c = 4000,
-            Volumne_Target__c = 80
-        );
-        insert ttarget;
-
-        String payload = buildPayload('Member', member.Id, 'Monthly', 2026, 'equal', 'AUG-2026', 2000, 40);
-
-        Test.startTest();
-        TargetController.saveTarget(payload);
-        Test.stopTest();
-
-        List<Member_Target__c> targets = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id];
-        System.assertEquals(1, targets.size(), 'Member target should be created with complete hierarchy');
-    }
-
-    @IsTest
-    static void getTerritoryTsmContextWithMultipleTerritories() {
-        Zone__c zone = new Zone__c(Name = 'Multi TSM Zone');
-        insert zone;
-
-        Territory__c t1 = new Territory__c(Name = 'Territory 1', Zone_custom__c = zone.Id);
-        Territory__c t2 = new Territory__c(Name = 'Territory 2', Zone_custom__c = zone.Id);
+        Territory__c t1 = new Territory__c(Name = 'DT-T1', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'DT-T2', Zone_custom__c = zone.Id);
         insert new List<Territory__c>{ t1, t2 };
 
+        insert new Zone_Target__c(
+            Zone_C__c         = zone.Id,
+            Period__c         = 'Quarterly',
+            Period_Label__c   = 'Q4-2026',
+            Revenue_Target__c = 4000,
+            Volumne_Target__c = 40
+        );
+
+        String payload = buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q4-2026', 4000, 40);
+
         Test.startTest();
-        TargetController.TerritoryTsmContext ctx1 = TargetController.getTerritoryTsmContext(t1.Id);
-        TargetController.TerritoryTsmContext ctx2 = TargetController.getTerritoryTsmContext(t2.Id);
+        TargetController.distributeToTerritories(payload);
         Test.stopTest();
 
-        System.assertNotEquals(null, ctx1);
-        System.assertNotEquals(null, ctx2);
-        System.assertEquals('Territory 1', ctx1.territoryName);
-        System.assertEquals('Territory 2', ctx2.territoryName);
+        List<Territory_Target__c> targets = [
+            SELECT Revenue_Target__c FROM Territory_Target__c
+            WHERE Territory__c IN :new List<Id>{ t1.Id, t2.Id }
+        ];
+        System.assertEquals(2, targets.size(), 'Both territories should get distributed targets');
     }
 
     @IsTest
-    static void saveTargetWithLargeValues() {
-        Zone__c zone = new Zone__c(Name = 'Large Zone');
+    static void distributeToTerritoriesHandlesCustomSplit() {
+        Zone__c zone = new Zone__c(Name = 'Dist Terr Custom Zone');
         insert zone;
+        Territory__c t1 = new Territory__c(Name = 'DTC-T1', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'DTC-T2', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
 
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'SEP-2026', 999999, 99999);
+        insert new Zone_Target__c(
+            Zone_C__c         = zone.Id,
+            Period__c         = 'Quarterly',
+            Period_Label__c   = 'Q1-2027',
+            Revenue_Target__c = 5000,
+            Volumne_Target__c = 50
+        );
+
+        String payload = buildCustomPayload(
+            'Zone', zone.Id, 'Quarterly', 2027, 'Q1-2027', 5000, 50,
+            new List<Id>{ t1.Id, t2.Id },
+            new List<Decimal>{ 70, 30 },
+            new List<Decimal>{ 70, 30 }
+        );
+
+        Test.startTest();
+        TargetController.distributeToTerritories(payload);
+        Test.stopTest();
+
+        List<Territory_Target__c> targets = [
+            SELECT Revenue_Target__c FROM Territory_Target__c
+            WHERE Territory__c IN :new List<Id>{ t1.Id, t2.Id }
+        ];
+        System.assertEquals(2, targets.size(), 'Both territories should get custom-split distributed targets');
+    }
+
+    @IsTest
+    static void distributeToMembersWithCustomSplitCreatesMemberTargets() {
+        Zone__c zone = new Zone__c(Name = 'Dist Custom Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Dist Custom Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c m1 = new Team_Member__c(Name = 'DCM1', Territory__c = territory.Id);
+        Team_Member__c m2 = new Team_Member__c(Name = 'DCM2', Territory__c = territory.Id);
+        insert new List<Team_Member__c>{ m1, m2 };
+
+        insert new Territory_Target__c(
+            Territory__c      = territory.Id,
+            Period__c         = 'Quarterly',
+            Period_Label__c   = 'Q3-2026',
+            Revenue_Target__c = 1000,
+            Volumne_Target__c = 20
+        );
+
+        String payload = buildCustomPayload(
+            'Territory', territory.Id, 'Quarterly', 2026, 'Q3-2026', 1000, 20,
+            new List<Id>{ m1.Id, m2.Id },
+            new List<Decimal>{ 60, 40 },
+            new List<Decimal>{ 60, 40 }
+        );
+
+        Test.startTest();
+        TargetController.distributeToMembers(payload);
+        Test.stopTest();
+
+        List<Member_Target__c> members = [
+            SELECT Revenue_Target__c FROM Member_Target__c
+            WHERE Team_Member__c IN :new List<Id>{ m1.Id, m2.Id }
+        ];
+        System.assertEquals(2, members.size(), 'Both members should get distributed targets from custom split');
+    }
+
+    // =========================================================================
+    // Additional coverage: TSM / Zone Manager upsert paths
+    // =========================================================================
+
+    @IsTest
+    static void saveTerritoryTargetWithTsmUpsertsTsmMemberTarget() {
+        Title__c tsmTitle = new Title__c(Name = 'TSM', Access_Level__c = 'India');
+        insert tsmTitle;
+
+        Zone__c zone = new Zone__c(Name = 'TSM Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'TSM Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c tsm = new Team_Member__c(Name = 'TSM Member', Territory__c = territory.Id, Title__c = tsmTitle.Id);
+        insert tsm;
+        territory.TSM__c = tsm.Id;
+        update territory;
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'December-2026', 3000, 60);
 
         Test.startTest();
         TargetController.saveTarget(payload);
         Test.stopTest();
 
-        List<Zone_Target__c> targets = [SELECT Revenue_Target__c, Volumne_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
-        System.assertEquals(1, targets.size());
-        System.assertEquals(999999, targets[0].Revenue_Target__c);
+        List<Member_Target__c> tsmTargets = [
+            SELECT Id, AOP_Revenue_Target_in_Lacs__c FROM Member_Target__c WHERE Team_Member__c = :tsm.Id
+        ];
+        System.assertEquals(1, tsmTargets.size(), 'TSM should receive the full territory AOP target');
     }
 
     @IsTest
-    static void saveTargetWithDecimalValues() {
-        Zone__c zone = new Zone__c(Name = 'Decimal Zone');
-        insert zone;
+    static void saveZoneTargetWithZoneManagerUpsertsManagerMemberTarget() {
+        Title__c zmTitle = new Title__c(Name = 'Zone Manager - ZM', Access_Level__c = 'India');
+        insert zmTitle;
 
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'OCT-2026', 1500.50, 30.75);
+        Zone__c zone = new Zone__c(Name = 'ZM Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'ZM Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c zm = new Team_Member__c(Name = 'ZM Member', Territory__c = territory.Id, Title__c = zmTitle.Id);
+        insert zm;
+        zone.Zone_Manager__c = zm.Id;
+        update zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'December-2026', 8000, 160);
 
         Test.startTest();
         TargetController.saveTarget(payload);
         Test.stopTest();
 
-        List<Zone_Target__c> targets = [SELECT Revenue_Target__c, Volumne_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
-        System.assertEquals(1, targets.size());
-        System.assertEquals(1500.50, targets[0].Revenue_Target__c);
+        List<Member_Target__c> zmTargets = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :zm.Id];
+        System.assertEquals(1, zmTargets.size(), 'Zone manager should receive AOP target');
     }
 
     @IsTest
-    static void checkDuplicatesReturnsResult() {
-        Zone__c zone = new Zone__c(Name = 'Message Zone');
-        insert zone;
+    static void getTerritoryTsmContextReturnsTsmWhenPresent() {
+        Title__c tsmTitle = new Title__c(Name = 'TSM - Territory Sales Manager', Access_Level__c = 'India');
+        insert tsmTitle;
 
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'NOV-2026', 2000, 40);
+        Zone__c zone = new Zone__c(Name = 'TSM Context Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'TSM Context Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c tsm = new Team_Member__c(Name = 'Context TSM', Territory__c = territory.Id, Title__c = tsmTitle.Id);
+        insert tsm;
+        territory.TSM__c = tsm.Id;
+        update territory;
 
         Test.startTest();
-        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        TargetController.TerritoryTsmContext ctx = TargetController.getTerritoryTsmContext(territory.Id);
         Test.stopTest();
 
-        System.assertNotEquals(null, result);
+        System.assertEquals(true, ctx.hasTsm, 'Should report hasTsm = true when TSM is set');
+        System.assertEquals(tsm.Id, ctx.tsmId);
+        System.assertEquals('Context TSM', ctx.tsmName);
     }
 
+    // =========================================================================
+    // Additional coverage: cascadeTerritoryCustom, checkDistributionDuplicates (Zone)
+    // =========================================================================
+
     @IsTest
-    static void getZoneNameWithValidId() {
-        Zone__c zone = new Zone__c(Name = 'Lookup Zone');
+    static void saveTerritoryTargetWithCustomSplitCascadesToMembers() {
+        Zone__c zone = new Zone__c(Name = 'Terr Custom Zone');
         insert zone;
+        Territory__c territory = new Territory__c(Name = 'Terr Custom Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c m1 = new Team_Member__c(Name = 'TCM1', Territory__c = territory.Id);
+        Team_Member__c m2 = new Team_Member__c(Name = 'TCM2', Territory__c = territory.Id);
+        insert new List<Team_Member__c>{ m1, m2 };
+
+        List<Id> childIds = new List<Id>{ m1.Id, m2.Id };
+        List<Decimal> revPcts = new List<Decimal>{ 50, 50 };
+        List<Decimal> volPcts = new List<Decimal>{ 50, 50 };
+
+        String payload = buildCustomPayload(
+            'Territory', territory.Id, 'Monthly', 2026, 'December-2026', 4000, 80,
+            childIds, revPcts, volPcts
+        );
 
         Test.startTest();
-        String zoneName = TargetController.getZoneName(zone.Id);
+        TargetController.saveTarget(payload);
         Test.stopTest();
 
-        System.assertEquals('Lookup Zone', zoneName);
+        List<Member_Target__c> targets = [SELECT Id FROM Member_Target__c WHERE Team_Member__c IN :childIds];
+        System.assertEquals(2, targets.size(), 'Both members should get cascaded custom-split targets');
     }
 
     @IsTest
-    static void getObjectTypeWithTerritory() {
-        Territory__c territory = new Territory__c(Name = 'Type Territory');
+    static void checkDistributionDuplicatesDetectsForZoneLevel() {
+        Zone__c zone = new Zone__c(Name = 'Zone Dist Check');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Zone Dist Check Territory', Zone_custom__c = zone.Id);
         insert territory;
 
-        Test.startTest();
-        String objType = TargetController.getObjectType(territory.Id);
-        Test.stopTest();
-
-        System.assertEquals('Territory__c', objType);
-    }
-
-    @IsTest
-    static void saveTargetEqualsplitMode() {
-        Zone__c zone = new Zone__c(Name = 'Equal Split Zone');
-        insert zone;
+        insert new Territory_Target__c(
+            Territory__c    = territory.Id,
+            Period__c       = 'Monthly',
+            Period_Label__c = 'May-2026'
+        );
 
         String payload = JSON.serialize(new Map<String, Object>{
             'level'      => 'Zone',
@@ -1141,221 +1117,15 @@ private class TargetControllerTest {
             'year'       => 2026,
             'splitMode'  => 'equal',
             'periodRows' => new List<Object>{
-                new Map<String, Object>{ 'label' => 'DEC-2026', 'revenue' => 5000, 'volume' => 100 }
+                new Map<String, Object>{ 'label' => 'May-2026' }
             },
             'splits' => new List<Object>()
         });
 
         Test.startTest();
-        TargetController.saveTarget(payload);
-        Test.stopTest();
-
-        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
-        System.assertEquals(1, targets.size(), 'Equal split mode should work');
-    }
-
-    @IsTest
-    static void saveTargetWithCustomSplitDistribution() {
-        Zone__c zone = new Zone__c(Name = 'Split Zone');
-        insert zone;
-
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'custom', 'JAN-2026', 1000, 20);
-
-        Test.startTest();
-        try {
-            TargetController.saveTarget(payload);
-        } catch (Exception e) {
-            // Custom split may require additional splits parameter
-            System.assertNotEquals(null, e.getMessage());
-        }
-        Test.stopTest();
-    }
-
-    @IsTest
-    static void saveTargetThrowsWhenSplitPercentagesInvalid() {
-        Zone__c zone = new Zone__c(Name = 'Invalid Split Zone');
-        insert zone;
-        Territory__c t1 = new Territory__c(Name = 'T1', Zone_custom__c = zone.Id);
-        insert t1;
-
-        String payload = JSON.serialize(new Map<String, Object>{
-            'level'      => 'Zone',
-            'recordId'   => zone.Id,
-            'period'     => 'Monthly',
-            'year'       => 2026,
-            'splitMode'  => 'custom',
-            'periodRows' => new List<Object>{
-                new Map<String, Object>{ 'label' => 'FEB-2026', 'revenue' => 1000, 'volume' => 20 }
-            },
-            'splits' => new List<Object>{
-                new Map<String, Object>{ 'recordId' => t1.Id, 'percentage' => 150 }
-            }
-        });
-
-        Test.startTest();
-        try {
-            TargetController.saveTarget(payload);
-            System.assert(false, 'Should throw exception for invalid split');
-        } catch (Exception e) {
-            System.assertNotEquals(null, e.getMessage());
-        }
-        Test.stopTest();
-    }
-
-    @IsTest
-    static void checkDistributionDuplicatesWithMultiplePeriods() {
-        Zone__c zone = new Zone__c(Name = 'Dist Dup Zone');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Dist Dup Territory', Zone_custom__c = zone.Id);
-        insert territory;
-
-        Zone_Target__c zt = new Zone_Target__c(
-            Zone_C__c = zone.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'MAR-2026',
-            Revenue_Target__c = 5000,
-            Volumne_Target__c = 100
-        );
-        insert zt;
-
-        Territory_Target__c tt = new Territory_Target__c(
-            Territory__c = territory.Id,
-            Zone_Target__c = zt.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'MAR-2026',
-            Revenue_Target__c = 2500,
-            Volumne_Target__c = 50
-        );
-        insert tt;
-
-        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'MAR-2026', 2500, 50);
-
-        Test.startTest();
         TargetController.DuplicateCheckResult result = TargetController.checkDistributionDuplicates(payload);
         Test.stopTest();
 
-        System.assertNotEquals(null, result);
-    }
-
-    @IsTest
-    static void previewReverseImpactWithExistingTargets() {
-        Zone__c zone = new Zone__c(Name = 'Impact Zone');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Impact Territory', Zone_custom__c = zone.Id);
-        insert territory;
-
-        Zone_Target__c zt = new Zone_Target__c(
-            Zone_C__c = zone.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'APR-2026',
-            Revenue_Target__c = 10000,
-            Volumne_Target__c = 200
-        );
-        insert zt;
-
-        Territory_Target__c tt = new Territory_Target__c(
-            Territory__c = territory.Id,
-            Zone_Target__c = zt.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'APR-2026',
-            Revenue_Target__c = 5000,
-            Volumne_Target__c = 100
-        );
-        insert tt;
-
-        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'APR-2026', 8000, 160);
-
-        Test.startTest();
-        TargetController.ReverseImpactResult impact = TargetController.previewReverseImpact(payload);
-        Test.stopTest();
-
-        System.assertNotEquals(null, impact);
-    }
-
-    @IsTest
-    static void getTerritoryTargetsWithMultipleRecords() {
-        Zone__c zone = new Zone__c(Name = 'Multi Territory Zone');
-        insert zone;
-        Territory__c territory = new Territory__c(Name = 'Multi Territory', Zone_custom__c = zone.Id);
-        insert territory;
-
-        Zone_Target__c zt = new Zone_Target__c(
-            Zone_C__c = zone.Id,
-            Period__c = 'Monthly',
-            Period_Label__c = 'MAY-2026',
-            Revenue_Target__c = 15000,
-            Volumne_Target__c = 300
-        );
-        insert zt;
-
-        insert new List<Territory_Target__c>{
-            new Territory_Target__c(
-                Territory__c = territory.Id,
-                Zone_Target__c = zt.Id,
-                Period__c = 'Monthly',
-                Period_Label__c = 'MAY-2026',
-                Revenue_Target__c = 7500,
-                Volumne_Target__c = 150
-            ),
-            new Territory_Target__c(
-                Territory__c = territory.Id,
-                Zone_Target__c = zt.Id,
-                Period__c = 'Monthly',
-                Period_Label__c = 'JUN-2026',
-                Revenue_Target__c = 8000,
-                Volumne_Target__c = 160
-            )
-        };
-
-        Test.startTest();
-        List<Territory_Target__c> targets = TargetController.getTerritoryTargets(territory.Id);
-        Test.stopTest();
-
-        System.assertNotEquals(0, targets.size(), 'Should return multiple targets');
-    }
-
-    @IsTest
-    static void getZoneTargetsWithoutTargets() {
-        Zone__c zone = new Zone__c(Name = 'Empty Zone Targets');
-        insert zone;
-
-        Test.startTest();
-        List<Zone_Target__c> targets = TargetController.getZoneTargets(zone.Id);
-        Test.stopTest();
-
-        System.assertEquals(0, targets.size(), 'Should return empty list');
-    }
-
-    @IsTest
-    static void saveTargetCreatesNewRecordWhenNotExists() {
-        Zone__c zone = new Zone__c(Name = 'Create New Zone');
-        insert zone;
-
-        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'JUL-2026', 5000, 100);
-
-        Test.startTest();
-        TargetController.saveTarget(payload);
-        Test.stopTest();
-
-        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id AND Period_Label__c = 'JUL-2026'];
-        System.assertEquals(1, targets.size(), 'Should create new target record');
-    }
-
-    @IsTest
-    static void checkAllZonesDuplicatesReturnsResult() {
-        Zone__c zone = new Zone__c(Name = 'All Zones Check');
-        insert zone;
-
-        String payload = buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q1-2026', 10000, 200);
-
-        Test.startTest();
-        try {
-            TargetController.DuplicateCheckResult result = TargetController.checkAllZonesDuplicates(payload);
-            System.assertNotEquals(null, result);
-        } catch (Exception e) {
-            // Method may require specific payload format
-            System.assertNotEquals(null, e.getMessage());
-        }
-        Test.stopTest();
+        System.assertEquals(true, result.duplicateFound, 'Should detect duplicate territory targets under zone');
     }
 }

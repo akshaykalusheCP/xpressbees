@@ -661,6 +661,19 @@
 .attain-badge.attain-amber { background: #fef3c7; color: #b45309; }
 .attain-badge.attain-red   { background: #fee2e2; color: #b91c1c; }
 
+/* ── Chart View table ─────────────────────────────────────────────────────── */
+.chart-table .chart-th-tsm  { min-width: 130px; }
+.chart-table .chart-th-zone { min-width: 90px; }
+.chart-table .chart-th-terr { min-width: 80px; }
+.chart-table .chart-th-cur  { background: #e0f2fe; color: #0369a1; font-weight: 800; }
+.chart-table .chart-th-prev { color: #64748b; }
+.chart-table .chart-prev-cell { color: #64748b; }
+.chart-table .chart-cur-cell  { color: #0369a1; font-weight: 700; }
+.chart-table .chart-zone-cell { font-weight: 700; color: #1e293b; }
+.chart-total-row td           { background: #f1f5f9; font-weight: 700; border-top: 2px solid #cbd5e1; }
+.chart-total-label            { color: #0f172a; }
+.chart-loading { padding: 24px; text-align: center; color: #64748b; font-size: 14px; }
+
 /* ── Sortable headers ────────────────────────────────────────────────────── */
 .th-sort { cursor: pointer; user-select: none; }
 .th-sort:hover { color: #0f766e; }

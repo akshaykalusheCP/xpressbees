@@ -147,8 +147,9 @@
                                 <template if:true={showSnapshotTab}>
                                     <button class={snapshotTabCls} type="button" onclick={handleShowSnapshot}>Snapshot Comparison</button>
                                 </template>
+                                <button class={chartTabCls} type="button" onclick={handleShowChart}>Chart View</button>
                             </div>
-                            <template if:false={isSnapshotActive}>
+                            <template if:true={showDownloadBtn}>
                                 <button class="download-excel-btn" type="button" disabled={downloadExcelDisabled} onclick={handleDownloadExcel}>&#x2193; Download Excel</button>
                             </template>
                         </div>
@@ -320,6 +321,72 @@
                                 <template if:false={allAccountTableRows.length}>
                                     <div class="empty-state">No accounts found.</div>
                                 </template>
+                            </template>
+                        </template>
+
+                        <!-- Chart View tab -->
+                        <template if:true={isChartActive}>
+                            <template if:true={chartLoading}>
+                                <div class="chart-loading">Loading…</div>
+                            </template>
+                            <template if:false={chartLoading}>
+                            <div class="ta-table-scroll">
+                                <table class="ta-table chart-table">
+                                    <thead>
+                                        <tr>
+                                            <th rowspan="2" class="ta-table-th chart-th-tsm">TSM</th>
+                                            <th rowspan="2" class="ta-table-th chart-th-zone">Zone</th>
+                                            <th rowspan="2" class="ta-table-th chart-th-terr">Territory</th>
+                                            <th colspan="2" class="th-group col-rev">Target Vs Ach.</th>
+                                            <th rowspan="2" class="th-group col-rev chart-th-cur">{chartCurrentMonthLabel}</th>
+                                            <th colspan="3" class="th-group chart-th-prev">Previous Month MTD Sales (In Lacs)</th>
+                                            <th colspan="3" class="th-group col-rr">Achievement &amp; Requirement</th>
+                                        </tr>
+                                        <tr>
+                                            <th class="ta-table-th col-rev">Budget Target (Lacs)</th>
+                                            <th class="ta-table-th col-rev">MTD Target (Lacs)</th>
+                                            <th class="ta-table-th chart-th-prev">{chartPrev1Label}</th>
+                                            <th class="ta-table-th chart-th-prev">{chartPrev2Label}</th>
+                                            <th class="ta-table-th chart-th-prev">{chartPrev3Label}</th>
+                                            <th class="ta-table-th col-rr">MTD Ach Against MTD Target</th>
+                                            <th class="ta-table-th col-rr">Current Runrate (Lacs)</th>
+                                            <th class="ta-table-th col-rr">Required Runrate (Lacs)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={chartRows} for:item="row">
+                                            <tr key={row.key}>
+                                                <td class="td-name">{row.tsm}</td>
+                                                <td class="td-name chart-zone-cell">{row.zone}</td>
+                                                <td class="td-name">{row.territory}</td>
+                                                <td class="num-cell col-rev">{row.budgetTarget}</td>
+                                                <td class="num-cell col-rev">{row.mtdTarget}</td>
+                                                <td class="num-cell col-rev chart-cur-cell">{row.mtdAchieve}</td>
+                                                <td class="num-cell chart-prev-cell">{row.prev1}</td>
+                                                <td class="num-cell chart-prev-cell">{row.prev2}</td>
+                                                <td class="num-cell chart-prev-cell">{row.prev3}</td>
+                                                <td class="col-rr"><span class={row.mtdAttainBadge}>{row.mtdAttain}%</span></td>
+                                                <td class="num-cell col-rr">{row.currentRR}</td>
+                                                <td class="num-cell col-rr">{row.requiredRR}</td>
+                                            </tr>
+                                        </template>
+                                        <template if:true={chartTotals}>
+                                            <tr class="chart-total-row">
+                                                <td class="td-name chart-total-label" colspan="3">Grand Total</td>
+                                                <td class="num-cell col-rev">{chartTotals.budgetTarget}</td>
+                                                <td class="num-cell col-rev">{chartTotals.mtdTarget}</td>
+                                                <td class="num-cell col-rev chart-cur-cell">{chartTotals.mtdAchieve}</td>
+                                                <td class="num-cell chart-prev-cell">{chartTotals.prev1}</td>
+                                                <td class="num-cell chart-prev-cell">{chartTotals.prev2}</td>
+                                                <td class="num-cell chart-prev-cell">{chartTotals.prev3}</td>
+                                                <td class="col-rr"><span class={chartTotals.mtdAttainBadge}>{chartTotals.mtdAttain}%</span></td>
+                                                <td class="num-cell col-rr">{chartTotals.currentRR}</td>
+                                                <td class="num-cell col-rr">{chartTotals.requiredRR}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
                             </template>
                         </template>
 

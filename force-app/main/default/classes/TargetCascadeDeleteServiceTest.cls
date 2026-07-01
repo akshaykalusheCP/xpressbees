@@ -50,6 +50,114 @@ private class TargetCascadeDeleteServiceTest {
     }
 
     @IsTest
+    static void serviceDeletesMemberTargetsForTerritories() {
+        Territory_Target__c territoryTarget = [
+            SELECT Id
+            FROM Territory_Target__c
+            LIMIT 1
+        ];
+
+        Test.startTest();
+        TargetCascadeDeleteService.deleteChildrenForTerritories(new Set<Id>{ territoryTarget.Id });
+        Test.stopTest();
+
+        System.assertEquals(
+            0,
+            [SELECT COUNT() FROM Member_Target__c WHERE Territory_Target__c = :territoryTarget.Id],
+            'Service should delete member targets for the provided territory targets.'
+        );
+    }
+
+    @IsTest
+    static void serviceDeletesTerritoryAndMemberTargetsForZones() {
+        Zone_Target__c zoneTarget = [
+            SELECT Id
+            FROM Zone_Target__c
+            LIMIT 1
+        ];
+
+        Test.startTest();
+        TargetCascadeDeleteService.deleteChildrenForZones(new Set<Id>{ zoneTarget.Id });
+        Test.stopTest();
+
+        System.assertEquals(
+            0,
+            [SELECT COUNT() FROM Territory_Target__c WHERE Zone_Target__c = :zoneTarget.Id],
+            'Service should delete territory targets for the provided zone targets.'
+        );
+        System.assertEquals(
+            0,
+            [SELECT COUNT() FROM Member_Target__c],
+            'Service should delete descendant member targets for the provided zone targets.'
+        );
+    }
+
+    @IsTest
+    static void serviceSkipsNullAndEmptyInputs() {
+        Test.startTest();
+        TargetCascadeDeleteService.deleteChildrenForZones(null);
+        TargetCascadeDeleteService.deleteChildrenForZones(new Set<Id>());
+        TargetCascadeDeleteService.deleteChildrenForTerritories(null);
+        TargetCascadeDeleteService.deleteChildrenForTerritories(new Set<Id>());
+        Test.stopTest();
+
+        System.assertEquals(1, [SELECT COUNT() FROM Territory_Target__c]);
+        System.assertEquals(1, [SELECT COUNT() FROM Member_Target__c]);
+    }
+
+    @IsTest
+    static void updatingZoneTargetCoversAfterUpdateTriggerBranch() {
+        Zone_Target__c zoneTarget = [
+            SELECT Id, Zone_C__c, Period__c, Period_Label__c, Split_Mode__c,
+                   AOP_Revenue_Target_in_Lacs__c, AOP_Volume_Target_Tons__c
+            FROM Zone_Target__c
+            LIMIT 1
+        ];
+
+        zoneTarget.AOP_Revenue_Target_in_Lacs__c = 100;
+        zoneTarget.AOP_Volume_Target_Tons__c = 10;
+
+        Test.startTest();
+        update zoneTarget;
+        Test.stopTest();
+
+        Territory_Target__c territoryTarget = [
+            SELECT AOP_Revenue_Target_in_Lacs__c, AOP_Volume_Target_Tons__c
+            FROM Territory_Target__c
+            WHERE Zone_Target__c = :zoneTarget.Id
+            LIMIT 1
+        ];
+        System.assertEquals(100, territoryTarget.AOP_Revenue_Target_in_Lacs__c);
+        System.assertEquals(10, territoryTarget.AOP_Volume_Target_Tons__c);
+    }
+
+    @IsTest
+    static void updatingTerritoryTargetCoversAfterUpdateTriggerBranch() {
+        Territory_Target__c territoryTarget = [
+            SELECT Id, Territory__c, Zone_Target__c, Period__c, Period_Label__c, Split_Mode__c,
+                   AOP_Revenue_Target_in_Lacs__c, AOP_Volume_Target_Tons__c
+            FROM Territory_Target__c
+            LIMIT 1
+        ];
+
+        territoryTarget.AOP_Revenue_Target_in_Lacs__c = 150;
+        territoryTarget.AOP_Volume_Target_Tons__c = 15;
+
+        Test.startTest();
+        update territoryTarget;
+        Test.stopTest();
+
+        Member_Target__c memberTarget = [
+            SELECT AOP_Revenue_Target_in_Lacs__c, AOP_Volume_Target_Tons__c
+            FROM Member_Target__c
+            WHERE Territory_Target__c = :territoryTarget.Id
+            LIMIT 1
+        ];
+        System.assertEquals(150, memberTarget.AOP_Revenue_Target_in_Lacs__c);
+        System.assertEquals(15, memberTarget.AOP_Volume_Target_Tons__c);
+    }
+
+    @IsTest
     static void deletingTerritoryTargetDeletesMemberTargets() {
         Territory_Target__c territoryTarget = [
             SELECT Id

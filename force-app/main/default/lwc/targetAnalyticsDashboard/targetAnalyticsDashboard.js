@@ -10,6 +10,7 @@ import refreshAchievements    from '@salesforce/apex/AchievementHierarchyControl
 import getAllAccountsForView  from '@salesforce/apex/TargetAnalyticsDashboardController.getAllAccountsForView';
 import getTargetHistory       from '@salesforce/apex/TargetAnalyticsDashboardController.getTargetHistory';
 import getTargetSnapshot      from '@salesforce/apex/TargetAnalyticsDashboardController.getTargetSnapshot';
+import getChartViewData       from '@salesforce/apex/TargetAnalyticsDashboardController.getChartViewData';
 
 const NOUN = { INDIA: 'Zone', ZONE: 'Territory', TERRITORY: 'Team Member', MEMBER: 'Account' };
 const ALL = 'ALL';
@@ -60,6 +61,11 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     @track _showAccounts       = false; // kept for download-excel compatibility
     @track _allAccounts        = [];
     @track _allAccountsLoading = false;
+
+    // ── Chart View ─────────────────────────────────────────────────────────────
+    @track _chartData       = [];
+    @track _chartDataLoaded = false;
+    @track _chartLoading    = false;
 
     // ── Target Snapshot ────────────────────────────────────────────────────────
     @track selectedSnapshotRecordId = null;
@@ -616,10 +622,71 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     get isTargetsActive()  { return this._activeTab === 'targets'; }
     get isAccountsActive() { return this._activeTab === 'accounts'; }
     get isSnapshotActive() { return this._activeTab === 'snapshot'; }
+    get isChartActive()    { return this._activeTab === 'chart'; }
     get targetsTabCls()    { return this._activeTab === 'targets'  ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
     get accountsTabCls()   { return this._activeTab === 'accounts' ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
     get snapshotTabCls()   { return this._activeTab === 'snapshot' ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
+    get chartTabCls()      { return this._activeTab === 'chart'    ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
+    get showDownloadBtn()  { return !this.isSnapshotActive && !this.isChartActive; }
     get allAccountsLoading() { return this._allAccountsLoading; }
+
+    // ── Chart View getters ─────────────────────────────────────────────────────
+
+    get chartLoading() { return this._chartLoading; }
+
+    get _chartFirstRow() { return this._chartData && this._chartData.length > 0 ? this._chartData[0] : null; }
+    get chartCurrentMonthLabel() { return this._chartFirstRow ? this._chartFirstRow.currentMonthLabel : ''; }
+    get chartPrev1Label()        { return this._chartFirstRow ? this._chartFirstRow.prev1Label : ''; }
+    get chartPrev2Label()        { return this._chartFirstRow ? this._chartFirstRow.prev2Label : ''; }
+    get chartPrev3Label()        { return this._chartFirstRow ? this._chartFirstRow.prev3Label : ''; }
+
+    get chartRows() {
+        if (!this._chartData || this._chartData.length === 0) return [];
+        return this._chartData.map(r => ({
+            key:        r.territory + r.zone,
+            tsm:        r.tsm        || '',
+            zone:       r.zone       || '',
+            territory:  r.territory  || '',
+            budgetTarget: this._fmt(r.budgetTarget),
+            mtdTarget:    this._fmt(r.mtdTarget),
+            mtdAchieve:   this._fmt(r.mtdAchievement),
+            prev1:        this._fmt(r.prev1Achievement),
+            prev2:        this._fmt(r.prev2Achievement),
+            prev3:        this._fmt(r.prev3Achievement),
+            mtdAttain:    r.mtdAttainPct,
+            mtdAttainBadge: 'attain-badge ' + this._cls(r.mtdAttainPct || 0),
+            currentRR:  this._fmt(r.currentRunRate),
+            requiredRR: this._fmt(r.requiredRunRate)
+        }));
+    }
+
+    get chartTotals() {
+        if (!this._chartData || this._chartData.length === 0) return null;
+        let budget = 0, mtdT = 0, mtdA = 0, p1 = 0, p2 = 0, p3 = 0, crr = 0, rrr = 0;
+        this._chartData.forEach(r => {
+            budget += r.budgetTarget    || 0;
+            mtdT   += r.mtdTarget       || 0;
+            mtdA   += r.mtdAchievement  || 0;
+            p1     += r.prev1Achievement || 0;
+            p2     += r.prev2Achievement || 0;
+            p3     += r.prev3Achievement || 0;
+            crr    += r.currentRunRate  || 0;
+            rrr    += r.requiredRunRate || 0;
+        });
+        const pct = mtdT > 0 ? parseFloat((mtdA / mtdT * 100).toFixed(1)) : 0;
+        return {
+            budgetTarget: this._fmt(budget),
+            mtdTarget:    this._fmt(mtdT),
+            mtdAchieve:   this._fmt(mtdA),
+            prev1:        this._fmt(p1),
+            prev2:        this._fmt(p2),
+            prev3:        this._fmt(p3),
+            mtdAttain:    pct,
+            mtdAttainBadge: 'attain-badge ' + this._cls(pct),
+            currentRR:    this._fmt(crr),
+            requiredRR:   this._fmt(rrr)
+        };
+    }
 
     get allAccountTableRows() {
         return this.acctSortedRows.map(r => {
@@ -659,6 +726,22 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     handleShowSnapshot() {
         this._activeTab = 'snapshot';
+    }
+
+    handleShowChart() {
+        this._activeTab = 'chart';
+        if (!this._chartDataLoaded) {
+            this._loadChartData();
+        }
+    }
+
+    _loadChartData() {
+        this._chartLoading    = true;
+        this._chartDataLoaded = true;
+        getChartViewData()
+            .then(data  => { this._chartData = data || []; })
+            .catch(()   => { this._chartData = []; })
+            .finally(() => { this._chartLoading = false; });
     }
 
     async handleShowAccounts() {
