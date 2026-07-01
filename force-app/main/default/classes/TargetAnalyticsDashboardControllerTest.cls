@@ -504,4 +504,201 @@ private class TargetAnalyticsDashboardControllerTest {
             Test.stopTest();
         }
     }
+
+    @isTest
+    static void testTerritoryManagerScope() {
+        List<Title__c> titles = [SELECT Id FROM Title__c WHERE Name LIKE '%TSM%'];
+        if (titles.isEmpty()) {
+            insert new Title__c(Name = 'TSM - Territory Manager Test', Access_Level__c = 'Territory');
+            titles = [SELECT Id FROM Title__c WHERE Name LIKE '%TSM%'];
+        }
+
+        Territory__c territory = [SELECT Id FROM Territory__c WHERE Name = 'Test Territory' LIMIT 1];
+        User tsmUser = createUser('Standard User');
+
+        Team_Member__c tsm = new Team_Member__c(
+            Name = 'Terr Mgr', Territory__c = territory.Id,
+            User__c = tsmUser.Id, Title__c = titles[0].Id
+        );
+        insert tsm;
+
+        System.runAs(tsmUser) {
+            Test.startTest();
+            TargetAnalyticsDashboardController.UserContextResult ctx =
+                TargetAnalyticsDashboardController.getUserContext();
+            // Verify Territory Manager can get context
+            System.assertNotEquals(null, ctx);
+            System.assertNotEquals('NONE', ctx.accessLevel);
+
+            // Territory managers cannot see zone level
+            TargetAnalyticsDashboardController.DashboardData zones =
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+            System.assertEquals(0, zones.rows.size(), 'Territory managers see no zone level');
+            Test.stopTest();
+        }
+    }
+
+    @isTest
+    static void testMemberScope() {
+        List<Title__c> bdTitleList = [SELECT Id FROM Title__c WHERE Access_Level__c = 'Member' LIMIT 1];
+        Territory__c territory = [SELECT Id FROM Territory__c WHERE Name = 'Test Territory' LIMIT 1];
+        User bdUser = createUser('Standard User');
+
+        Team_Member__c bd = new Team_Member__c(
+            Name = 'BD Member Scope', Territory__c = territory.Id,
+            User__c = bdUser.Id, Title__c = bdTitleList[0].Id
+        );
+        insert bd;
+
+        System.runAs(bdUser) {
+            Test.startTest();
+            TargetAnalyticsDashboardController.UserContextResult ctx =
+                TargetAnalyticsDashboardController.getUserContext();
+            System.assertEquals('MEMBER', ctx.accessLevel, 'BD Users should have MEMBER access level');
+
+            System.assertEquals(0,
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size(),
+                'Members see no zone level');
+
+            List<TargetAnalyticsDashboardController.FilterOption> zones =
+                TargetAnalyticsDashboardController.getZoneOptions();
+            System.assertEquals(0, zones.size(), 'Members should see no zones');
+
+            Test.stopTest();
+        }
+    }
+
+    @isTest
+    static void testAdminWithAssignmentsKeepsTitleScope() {
+        List<Title__c> zmTitle = [SELECT Id FROM Title__c WHERE Name LIKE '%ZM%'];
+        if (zmTitle.isEmpty()) {
+            insert new Title__c(Name = 'ZM - Zone Manager Admin Test', Access_Level__c = 'Zone');
+            zmTitle = [SELECT Id FROM Title__c WHERE Name LIKE '%ZM%'];
+        }
+
+        Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
+        User adminUser = createUser('System Administrator');
+        Team_Member__c zm = new Team_Member__c(
+            Name = 'Admin ZM', Territory__c = territory.Id,
+            User__c = adminUser.Id, Title__c = zmTitle[0].Id
+        );
+        insert zm;
+        Zone__c myZone = new Zone__c(Name = 'Admin ZM Zone', Zone_Manager__c = zm.Id);
+        insert myZone;
+        insert new Zone_Target__c(
+            Zone_C__c = myZone.Id, Period__c = 'Monthly', Period_Label__c = 'June-2026',
+            AOP_Revenue_Target_in_Lacs__c = 72, Revenue_Target__c = 60,
+            Revenue_Achievement__c = 30,
+            AOP_Volume_Target_Tons__c = 144, Volumne_Target__c = 120,
+            Volumne_Achievement__c = 60
+        );
+
+        System.runAs(adminUser) {
+            Test.startTest();
+            TargetAnalyticsDashboardController.UserContextResult ctx =
+                TargetAnalyticsDashboardController.getUserContext();
+            System.assertEquals('ZONE', ctx.accessLevel, 'Assigned manager scope wins over admin bypass');
+
+            TargetAnalyticsDashboardController.DashboardData d =
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+            System.assertEquals(1, d.rows.size(), 'Only the managed zone is visible');
+            System.assertEquals(myZone.Id, d.rows[0].drillId);
+            Test.stopTest();
+        }
+    }
+
+    @isTest
+    static void testAdminBypassesTitleScope() {
+        List<Title__c> zmTitle = [SELECT Id FROM Title__c WHERE Name LIKE '%ZM%'];
+        if (zmTitle.isEmpty()) {
+            insert new Title__c(Name = 'ZM - Zone Manager Bypass Test', Access_Level__c = 'Zone');
+            zmTitle = [SELECT Id FROM Title__c WHERE Name LIKE '%ZM%'];
+        }
+
+        Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
+        User adminUser = createUser('System Administrator');
+        insert new Team_Member__c(
+            Name = 'Admin Member', Territory__c = territory.Id,
+            User__c = adminUser.Id, Title__c = zmTitle[0].Id
+        );
+
+        System.runAs(adminUser) {
+            Test.startTest();
+            TargetAnalyticsDashboardController.UserContextResult ctx =
+                TargetAnalyticsDashboardController.getUserContext();
+            System.assertEquals('INDIA', ctx.accessLevel, 'Admins with no zone assignments bypass to India');
+
+            System.assertEquals(1,
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size());
+            Test.stopTest();
+        }
+    }
+
+    @isTest
+    static void testGetAllAccountsForView_multipleMembers() {
+        Team_Member__c member = [SELECT Id FROM Team_Member__c WHERE Name = 'Test Member' LIMIT 1];
+        Member_Target__c mt = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id LIMIT 1];
+
+        Account acc1 = new Account(Name = 'Multi Account 1', Phone = '1111111111');
+        Account acc2 = new Account(Name = 'Multi Account 2', Phone = '2222222222');
+        insert new List<Account>{ acc1, acc2 };
+
+        insert new List<Account_Target__c>{
+            new Account_Target__c(
+                Name = 'AT Multi 1', Qualified_Account__c = acc1.Id, Team_Member__c = member.Id,
+                Parent_Member_Target__c = mt.Id,
+                Period__c = 'Monthly', Period_Label__c = 'June-2026',
+                Revenue_Target__c = 25, Achieved_Revenue__c = 12,
+                Volume_Target__c = 50, Achieved_Volume_In_Tons__c = 25
+            ),
+            new Account_Target__c(
+                Name = 'AT Multi 2', Qualified_Account__c = acc2.Id, Team_Member__c = member.Id,
+                Parent_Member_Target__c = mt.Id,
+                Period__c = 'Monthly', Period_Label__c = 'June-2026',
+                Revenue_Target__c = 35, Achieved_Revenue__c = 18,
+                Volume_Target__c = 70, Achieved_Volume_In_Tons__c = 35
+            )
+        };
+
+        Test.startTest();
+        List<TargetAnalyticsDashboardController.KpiRow> rows =
+            TargetAnalyticsDashboardController.getAllAccountsForView('MEMBER', member.Id, 'Monthly', 'June-2026', false);
+        Test.stopTest();
+
+        System.assertEquals(2, rows.size(), 'Should return multiple accounts for member');
+        System.assertEquals('ACCOUNT', rows[0].type);
+    }
+
+    @isTest
+    static void testDashboardData_memberLevel_blankParentId() {
+        Test.startTest();
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('MEMBER', '', 'Monthly', 'June-2026');
+        Test.stopTest();
+
+        System.assertEquals(0, d.rows.size(), 'Blank parentId should return empty dashboard');
+    }
+
+    @isTest
+    static void testGetTargetHistory_account() {
+        Team_Member__c member = [SELECT Id FROM Team_Member__c WHERE Name = 'Test Member' LIMIT 1];
+        Member_Target__c mt = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id LIMIT 1];
+        Account acc = new Account(Name = 'History Account', Phone = '9999999999');
+        insert acc;
+        Account_Target__c at = new Account_Target__c(
+            Name = 'AT History', Qualified_Account__c = acc.Id, Team_Member__c = member.Id,
+            Parent_Member_Target__c = mt.Id,
+            Period__c = 'Monthly', Period_Label__c = 'June-2026',
+            Revenue_Target__c = 15, Achieved_Revenue__c = 8,
+            Volume_Target__c = 30, Achieved_Volume_In_Tons__c = 15
+        );
+        insert at;
+
+        Test.startTest();
+        List<TargetAnalyticsDashboardController.HistoryEntry> entries =
+            TargetAnalyticsDashboardController.getTargetHistory(at.Id, 'ACCOUNT');
+        Test.stopTest();
+
+        System.assertNotEquals(null, entries);
+    }
 }
