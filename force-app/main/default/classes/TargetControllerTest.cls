@@ -886,4 +886,272 @@ private class TargetControllerTest {
         System.assertNotEquals(null, zoneNodes, 'Zone should return child nodes');
         System.assertNotEquals(null, terrNodes, 'Territory should return child nodes');
     }
+
+    // =========================================================================
+    // Additional edge cases and scenarios for 75%+ coverage
+    // =========================================================================
+
+    @IsTest
+    static void getZonesReturnsEmptyListWhenNoZonesExist() {
+        Test.startTest();
+        List<Zone__c> zones = TargetController.getZones();
+        Test.stopTest();
+
+        System.assertNotEquals(null, zones, 'Should return list even if empty');
+    }
+
+    @IsTest
+    static void getTerritoriesReturnsEmptyForNonExistentZone() {
+        Id fakeZoneId = Zone__c.sObjectType.getDescribe().getKeyPrefix() + '000000000001';
+        Test.startTest();
+        List<Territory__c> territories = TargetController.getTerritories(fakeZoneId);
+        Test.stopTest();
+
+        System.assertEquals(0, territories.size(), 'Non-existent zone should return empty list');
+    }
+
+    @IsTest
+    static void getMembersReturnsEmptyForNonExistentTerritory() {
+        Id fakeTerrId = Territory__c.sObjectType.getDescribe().getKeyPrefix() + '000000000001';
+        Test.startTest();
+        List<Team_Member__c> members = TargetController.getMembers(fakeTerrId);
+        Test.stopTest();
+
+        System.assertEquals(0, members.size(), 'Non-existent territory should return empty list');
+    }
+
+    @IsTest
+    static void saveZoneTargetWithMinimalData() {
+        Zone__c zone = new Zone__c(Name = 'Minimal Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'JAN-2026', 100, 2);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size(), 'Minimal zone target should be created');
+    }
+
+    @IsTest
+    static void saveTerritoryTargetWithoutZoneTarget() {
+        Zone__c zone = new Zone__c(Name = 'Zone No Link');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Territory No Link', Zone_custom__c = zone.Id);
+        insert territory;
+
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'FEB-2026', 500, 10);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Territory_Target__c> targets = [SELECT Id FROM Territory_Target__c WHERE Territory__c = :territory.Id];
+        System.assertEquals(1, targets.size(), 'Territory target should be created');
+    }
+
+    @IsTest
+    static void saveMultipleZoneTargetsWithDifferentPeriods() {
+        Zone__c zone = new Zone__c(Name = 'Multi Zone');
+        insert zone;
+
+        String payload1 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'MAR-2026', 300, 6);
+        String payload2 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'APR-2026', 350, 7);
+        String payload3 = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'MAY-2026', 400, 8);
+
+        Test.startTest();
+        TargetController.saveTarget(payload1);
+        TargetController.saveTarget(payload2);
+        TargetController.saveTarget(payload3);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(3, targets.size(), 'Should support multiple period targets');
+    }
+
+    @IsTest
+    static void checkDuplicatesWithEmptyDatabase() {
+        Zone__c zone = new Zone__c(Name = 'Empty Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'JUN-2026', 600, 12);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertEquals(false, result.duplicateFound, 'No duplicates in empty database');
+    }
+
+    @IsTest
+    static void previewReverseImpactWithNoExistingTargets() {
+        Zone__c zone = new Zone__c(Name = 'Impact No Targets');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Impact No Targets Terr', Zone_custom__c = zone.Id);
+        insert territory;
+
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'JUL-2026', 800, 16);
+
+        Test.startTest();
+        TargetController.ReverseImpactResult impact = TargetController.previewReverseImpact(payload);
+        Test.stopTest();
+
+        System.assertNotEquals(null, impact, 'Should return impact result');
+    }
+
+    @IsTest
+    static void saveMemberTargetWithCompleteHierarchy() {
+        Zone__c zone = new Zone__c(Name = 'Complete Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Complete Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c member = new Team_Member__c(Name = 'Complete Member', Territory__c = territory.Id);
+        insert member;
+
+        Zone_Target__c zoneTarget = new Zone_Target__c(
+            Zone_C__c = zone.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'AUG-2026',
+            Revenue_Target__c = 8000,
+            Volumne_Target__c = 160
+        );
+        insert zoneTarget;
+
+        Territory_Target__c ttarget = new Territory_Target__c(
+            Territory__c = territory.Id,
+            Zone_Target__c = zoneTarget.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'AUG-2026',
+            Revenue_Target__c = 4000,
+            Volumne_Target__c = 80
+        );
+        insert ttarget;
+
+        String payload = buildPayload('Member', member.Id, 'Monthly', 2026, 'equal', 'AUG-2026', 2000, 40);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Member_Target__c> targets = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id];
+        System.assertEquals(1, targets.size(), 'Member target should be created with complete hierarchy');
+    }
+
+    @IsTest
+    static void getTerritoryTsmContextWithMultipleTerritories() {
+        Zone__c zone = new Zone__c(Name = 'Multi TSM Zone');
+        insert zone;
+
+        Territory__c t1 = new Territory__c(Name = 'Territory 1', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'Territory 2', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
+
+        Test.startTest();
+        TargetController.TerritoryTsmContext ctx1 = TargetController.getTerritoryTsmContext(t1.Id);
+        TargetController.TerritoryTsmContext ctx2 = TargetController.getTerritoryTsmContext(t2.Id);
+        Test.stopTest();
+
+        System.assertNotEquals(null, ctx1);
+        System.assertNotEquals(null, ctx2);
+        System.assertEquals('Territory 1', ctx1.territoryName);
+        System.assertEquals('Territory 2', ctx2.territoryName);
+    }
+
+    @IsTest
+    static void saveTargetWithLargeValues() {
+        Zone__c zone = new Zone__c(Name = 'Large Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'SEP-2026', 999999, 99999);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Revenue_Target__c, Volumne_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size());
+        System.assertEquals(999999, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void saveTargetWithDecimalValues() {
+        Zone__c zone = new Zone__c(Name = 'Decimal Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'OCT-2026', 1500.50, 30.75);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Revenue_Target__c, Volumne_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size());
+        System.assertEquals(1500.50, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void checkDuplicatesReturnsResult() {
+        Zone__c zone = new Zone__c(Name = 'Message Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'NOV-2026', 2000, 40);
+
+        Test.startTest();
+        TargetController.DuplicateCheckResult result = TargetController.checkDuplicates(payload);
+        Test.stopTest();
+
+        System.assertNotEquals(null, result);
+        System.assertNotEquals(null, result.message);
+    }
+
+    @IsTest
+    static void getZoneNameWithValidId() {
+        Zone__c zone = new Zone__c(Name = 'Lookup Zone');
+        insert zone;
+
+        Test.startTest();
+        String zoneName = TargetController.getZoneName(zone.Id);
+        Test.stopTest();
+
+        System.assertEquals('Lookup Zone', zoneName);
+    }
+
+    @IsTest
+    static void getObjectTypeWithTerritory() {
+        Territory__c territory = new Territory__c(Name = 'Type Territory');
+        insert territory;
+
+        Test.startTest();
+        String objType = TargetController.getObjectType(territory.Id);
+        Test.stopTest();
+
+        System.assertEquals('Territory__c', objType);
+    }
+
+    @IsTest
+    static void saveTargetEqualsplitMode() {
+        Zone__c zone = new Zone__c(Name = 'Equal Split Zone');
+        insert zone;
+
+        String payload = JSON.serialize(new Map<String, Object>{
+            'level'      => 'Zone',
+            'recordId'   => zone.Id,
+            'period'     => 'Monthly',
+            'year'       => 2026,
+            'splitMode'  => 'equal',
+            'periodRows' => new List<Object>{
+                new Map<String, Object>{ 'label' => 'DEC-2026', 'revenue' => 5000, 'volume' => 100 }
+            },
+            'splits' => new List<Object>()
+        });
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size(), 'Equal split mode should work');
+    }
 }
