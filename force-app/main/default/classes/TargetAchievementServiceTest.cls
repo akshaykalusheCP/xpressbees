@@ -12,8 +12,12 @@ private class TargetAchievementServiceTest {
         );
         insert territory;
 
+        Title__c memberTitle = new Title__c(Name = 'Member');
+        insert memberTitle;
+
         Team_Member__c member = new Team_Member__c(
             Name         = 'Achieve Member',
+            Title__c     = memberTitle.Id,
             Territory__c = territory.Id
         );
         insert member;
@@ -302,8 +306,12 @@ private class TargetAchievementServiceTest {
     static void multipleMembersRollUpToTerritory() {
         Territory_Target__c tt = [SELECT Id FROM Territory_Target__c LIMIT 1];
 
+        Title__c memberTitle = new Title__c(Name = 'Member');
+        insert memberTitle;
+
         Team_Member__c member2 = new Team_Member__c(
             Name         = 'Second Member',
+            Title__c     = memberTitle.Id,
             Territory__c = [SELECT Id FROM Territory__c LIMIT 1].Id
         );
         insert member2;
@@ -348,9 +356,14 @@ private class TargetAchievementServiceTest {
         Territory__c terr      = [SELECT Id FROM Territory__c LIMIT 1];
         Territory_Target__c tt = [SELECT Id FROM Territory_Target__c LIMIT 1];
 
+        Title__c tsmTitle = new Title__c(Name = 'TSM');
+        insert tsmTitle;
+
         Team_Member__c tsm = new Team_Member__c(
-            Name         = 'Achieve TSM',
-            Territory__c = terr.Id
+            Name            = 'Achieve TSM',
+            Employee_Code__c = 'TSM001',
+            Title__c        = tsmTitle.Id,
+            Territory__c    = terr.Id
         );
         insert tsm;
 

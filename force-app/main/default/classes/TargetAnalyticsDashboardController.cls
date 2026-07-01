@@ -53,6 +53,10 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public Decimal yieldTarget;
         @AuraEnabled public Decimal yieldAttained;
         @AuraEnabled public Decimal expectedPotentialRevenue;
+        @AuraEnabled public Decimal currentRunRateRevenue;
+        @AuraEnabled public Decimal currentRunRateVolume;
+        @AuraEnabled public Decimal requiredRunRateRevenue;
+        @AuraEnabled public Decimal requiredRunRateVolume;
         @AuraEnabled public String  memberName;
         @AuraEnabled public String  accountId;    // Qualified_Account__c — link target for account column
         @AuraEnabled public String  periodType;   // Period__c — shown in period column of accounts table
@@ -404,7 +408,8 @@ public with sharing class TargetAnalyticsDashboardController {
             binds.put('scopeZoneIds', sc.zoneIds);
         }
         String q = 'SELECT Id, Zone_C__c, Zone_C__r.Name, Period_Label__c, AOP_Revenue_Target_in_Lacs__c, Revenue_Target__c, Revenue_Achievement__c, '
-                 + 'AOP_Volume_Target_Tons__c, Volumne_Target__c, Volumne_Achievement__c, Target_Yield__c, Attained_Yield__c, Expected_Potential_Revenue__c '
+                 + 'AOP_Volume_Target_Tons__c, Volumne_Target__c, Volumne_Achievement__c, Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
+                 + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Zone_Target__c WHERE ' + String.join(wheres, ' AND ') + ' ORDER BY Zone_C__r.Name, Period__c, Period_Label__c';
 
         List<KpiRow> rows = new List<KpiRow>();
@@ -413,8 +418,12 @@ public with sharing class TargetAnalyticsDashboardController {
             k.periodLabel = r.Period_Label__c;
             fill(k, r.AOP_Revenue_Target_in_Lacs__c, r.Revenue_Target__c, r.Revenue_Achievement__c,
                     r.AOP_Volume_Target_Tons__c, r.Volumne_Target__c, r.Volumne_Achievement__c,
-                    r.Target_Yield__c, r.Attained_Yield__c);
+                    r.Target_Yield__c, r.Achieved_Yield__c);
             k.expectedPotentialRevenue = r.Expected_Potential_Revenue__c != null ? r.Expected_Potential_Revenue__c : 0;
+            k.currentRunRateRevenue  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+            k.currentRunRateVolume   = r.Current_Run_Rate_Volume__c   != null ? r.Current_Run_Rate_Volume__c   : 0;
+            k.requiredRunRateRevenue = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+            k.requiredRunRateVolume  = r.Required_Run_Rate_Volume__c  != null ? r.Required_Run_Rate_Volume__c  : 0;
             rows.add(k);
         }
         return rows;
@@ -438,7 +447,8 @@ public with sharing class TargetAnalyticsDashboardController {
             binds.put('scopeTerritoryIds', sc.territoryIds);
         }
         String q = 'SELECT Id, Territory__c, Territory__r.Name, Period_Label__c, AOP_Revenue_Target_in_Lacs__c, Revenue_Target__c, Revenue_Achievement__c, '
-                 + 'AOP_Volume_Target_Tons__c, Volumne_Target__c, Volumne_Achievement__c, Target_Yield__c, Attained_Yield__c, Expected_Potential_Revenue__c '
+                 + 'AOP_Volume_Target_Tons__c, Volumne_Target__c, Volumne_Achievement__c, Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
+                 + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Territory_Target__c WHERE ' + String.join(wheres, ' AND ') + ' ORDER BY Territory__r.Name, Period__c, Period_Label__c';
 
         List<KpiRow> rows = new List<KpiRow>();
@@ -447,8 +457,12 @@ public with sharing class TargetAnalyticsDashboardController {
             k.periodLabel = r.Period_Label__c;
             fill(k, r.AOP_Revenue_Target_in_Lacs__c, r.Revenue_Target__c, r.Revenue_Achievement__c,
                     r.AOP_Volume_Target_Tons__c, r.Volumne_Target__c, r.Volumne_Achievement__c,
-                    r.Target_Yield__c, r.Attained_Yield__c);
+                    r.Target_Yield__c, r.Achieved_Yield__c);
             k.expectedPotentialRevenue = r.Expected_Potential_Revenue__c != null ? r.Expected_Potential_Revenue__c : 0;
+            k.currentRunRateRevenue  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+            k.currentRunRateVolume   = r.Current_Run_Rate_Volume__c   != null ? r.Current_Run_Rate_Volume__c   : 0;
+            k.requiredRunRateRevenue = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+            k.requiredRunRateVolume  = r.Required_Run_Rate_Volume__c  != null ? r.Required_Run_Rate_Volume__c  : 0;
             rows.add(k);
         }
         return rows;
@@ -465,7 +479,8 @@ public with sharing class TargetAnalyticsDashboardController {
         // Revenue_Target__c / Volumne_Target__c (org typo) are the member's real
         // assigned targets — AOP is not maintained at member level, so it isn't shown
         String q = 'SELECT Id, Team_Member__c, Team_Member__r.Name, Period_Label__c, Revenue_Target__c, Achieved_Revenue__c, '
-                 + 'Volumne_Target__c, Achieved_Volume__c, Target_Yield__c, Attained_Yield__c, Expected_Potential_Revenue__c '
+                 + 'Volumne_Target__c, Achieved_Volume__c, Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
+                 + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Member_Target__c WHERE ' + String.join(wheres, ' AND ') + ' ORDER BY Team_Member__r.Name, Period__c, Period_Label__c';
 
         List<KpiRow> rows = new List<KpiRow>();
@@ -475,8 +490,12 @@ public with sharing class TargetAnalyticsDashboardController {
             k.periodLabel = r.Period_Label__c;
             fill(k, null, r.Revenue_Target__c, r.Achieved_Revenue__c,
                     null, r.Volumne_Target__c, r.Achieved_Volume__c,
-                    r.Target_Yield__c, r.Attained_Yield__c);
+                    r.Target_Yield__c, r.Achieved_Yield__c);
             k.expectedPotentialRevenue = r.Expected_Potential_Revenue__c != null ? r.Expected_Potential_Revenue__c : 0;
+            k.currentRunRateRevenue  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+            k.currentRunRateVolume   = r.Current_Run_Rate_Volume__c   != null ? r.Current_Run_Rate_Volume__c   : 0;
+            k.requiredRunRateRevenue = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+            k.requiredRunRateVolume  = r.Required_Run_Rate_Volume__c  != null ? r.Required_Run_Rate_Volume__c  : 0;
             rows.add(k);
             seen.add(k.drillId);
         }
@@ -518,7 +537,8 @@ public with sharing class TargetAnalyticsDashboardController {
 
         // Achieved_Volume_In_Tons__c is the live volume field (Achieved_Volume__c is unused)
         String q = 'SELECT Id, Qualified_Account__c, Qualified_Account__r.Name, Period_Label__c, Revenue_Target__c, Achieved_Revenue__c, '
-                 + 'Volume_Target__c, Achieved_Volume_In_Tons__c, Target_Yield__c, Attained_Yield__c, Expected_Potential_Revenue__c '
+                 + 'Volume_Target__c, Achieved_Volume_In_Tons__c, Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
+                 + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Account_Target__c WHERE ' + String.join(wheres, ' AND ') + ' ORDER BY Qualified_Account__r.Name, Period__c, Period_Label__c';
 
         List<KpiRow> rows = new List<KpiRow>();
@@ -528,8 +548,12 @@ public with sharing class TargetAnalyticsDashboardController {
             k.periodLabel = r.Period_Label__c;
             fill(k, null, r.Revenue_Target__c, r.Achieved_Revenue__c,
                     null, r.Volume_Target__c, r.Achieved_Volume_In_Tons__c,
-                    r.Target_Yield__c, r.Attained_Yield__c);
+                    r.Target_Yield__c, r.Achieved_Yield__c);
             k.expectedPotentialRevenue = r.Expected_Potential_Revenue__c != null ? r.Expected_Potential_Revenue__c : 0;
+            k.currentRunRateRevenue  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+            k.currentRunRateVolume   = r.Current_Run_Rate_Volume__c   != null ? r.Current_Run_Rate_Volume__c   : 0;
+            k.requiredRunRateRevenue = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+            k.requiredRunRateVolume  = r.Required_Run_Rate_Volume__c  != null ? r.Required_Run_Rate_Volume__c  : 0;
             rows.add(k);
         }
         return rows;
@@ -900,7 +924,8 @@ public with sharing class TargetAnalyticsDashboardController {
                  + 'Team_Member__r.Name, Period__c, Period_Label__c, '
                  + 'Revenue_Target__c, Achieved_Revenue__c, '
                  + 'Volume_Target__c, Achieved_Volume_In_Tons__c, '
-                 + 'Target_Yield__c, Attained_Yield__c, Expected_Potential_Revenue__c '
+                 + 'Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
+                 + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Account_Target__c WHERE ' + String.join(wheres, ' AND ')
                  + ' ORDER BY Team_Member__r.Name, Qualified_Account__r.Name, Period__c, Period_Label__c';
 
@@ -913,8 +938,12 @@ public with sharing class TargetAnalyticsDashboardController {
             k.periodType  = r.Period__c;
             fill(k, null, r.Revenue_Target__c, r.Achieved_Revenue__c,
                     null, r.Volume_Target__c, r.Achieved_Volume_In_Tons__c,
-                    r.Target_Yield__c, r.Attained_Yield__c);
+                    r.Target_Yield__c, r.Achieved_Yield__c);
             k.expectedPotentialRevenue = r.Expected_Potential_Revenue__c != null ? r.Expected_Potential_Revenue__c : 0;
+            k.currentRunRateRevenue  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
+            k.currentRunRateVolume   = r.Current_Run_Rate_Volume__c   != null ? r.Current_Run_Rate_Volume__c   : 0;
+            k.requiredRunRateRevenue = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
+            k.requiredRunRateVolume  = r.Required_Run_Rate_Volume__c  != null ? r.Required_Run_Rate_Volume__c  : 0;
             rows.add(k);
         }
         return rows;

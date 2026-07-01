@@ -1,0 +1,278 @@
+67.0 APEX_CODE,FINEST;APEX_PROFILING,FINEST;CALLOUT,INFO;DATA_ACCESS,INFO;DB,INFO;NBA,INFO;SYSTEM,DEBUG;VALIDATION,INFO;VISUALFORCE,INFO;WAVE,INFO;WORKFLOW,INFO
+12:10:44.2 (2229336)|USER_INFO|[EXTERNAL]|005J1000000jQEt|vishal@xpressbees.com.preprod|(GMT+05:30) India Standard Time (Asia/Kolkata)|GMT+05:30
+12:10:44.2 (2351458)|EXECUTION_STARTED
+12:10:44.2 (2367649)|CODE_UNIT_STARTED|[EXTERNAL]|apex://TargetAnalyticsDashboardController/ACTION$getUserContext
+12:10:44.2 (3637359)|CODE_UNIT_STARTED|[EXTERNAL]|01pez000000Iz0D|TargetAnalyticsDashboardController.getUserContext()
+12:10:44.2 (4032286)|HEAP_ALLOCATE|[95]|Bytes:3
+12:10:44.2 (4144418)|HEAP_ALLOCATE|[100]|Bytes:152
+12:10:44.2 (4165218)|HEAP_ALLOCATE|[417]|Bytes:408
+12:10:44.2 (4182488)|HEAP_ALLOCATE|[430]|Bytes:408
+12:10:44.2 (4215269)|HEAP_ALLOCATE|[317]|Bytes:6
+12:10:44.2 (4249289)|VARIABLE_SCOPE_BEGIN|[85]|TargetAnalyticsDashboardController.scopeByUser|Map<Id,TargetAnalyticsDashboardController.AccessScope>|true|true
+12:10:44.2 (4294530)|HEAP_ALLOCATE|[EXTERNAL]|Bytes:117
+12:10:44.2 (4301560)|HEAP_ALLOCATE|[EXTERNAL]|Bytes:130
+12:10:44.2 (4459123)|METHOD_ENTRY|[1]|01pez000000Iz0D|TargetAnalyticsDashboardController.TargetAnalyticsDashboardController()
+12:10:44.2 (4470973)|STATEMENT_EXECUTE|[1]
+12:10:44.2 (4477673)|STATEMENT_EXECUTE|[1]
+12:10:44.2 (4508783)|HEAP_ALLOCATE|[68]|Bytes:5
+12:10:44.2 (4542414)|HEAP_ALLOCATE|[74]|Bytes:5
+12:10:44.2 (4553074)|HEAP_ALLOCATE|[82]|Bytes:7
+12:10:44.2 (4907250)|HEAP_ALLOCATE|[85]|Bytes:5
+12:10:44.2 (4915960)|STATEMENT_EXECUTE|[5]
+12:10:44.2 (4918320)|STATEMENT_EXECUTE|[20]
+12:10:44.2 (4920260)|STATEMENT_EXECUTE|[25]
+12:10:44.2 (4922020)|STATEMENT_EXECUTE|[39]
+12:10:44.2 (4923830)|STATEMENT_EXECUTE|[61]
+12:10:44.2 (4925630)|STATEMENT_EXECUTE|[77]
+12:10:44.2 (4927910)|STATEMENT_EXECUTE|[85]
+12:10:44.2 (4941130)|HEAP_ALLOCATE|[85]|Bytes:4
+12:10:44.2 (5067772)|VARIABLE_ASSIGNMENT|[85]|TargetAnalyticsDashboardController.scopeByUser|{}|0x60ad3706
+12:10:44.2 (5075662)|STATEMENT_EXECUTE|[260]
+12:10:44.2 (5077933)|STATEMENT_EXECUTE|[684]
+12:10:44.2 (5079953)|STATEMENT_EXECUTE|[692]
+12:10:44.2 (5081782)|STATEMENT_EXECUTE|[707]
+12:10:44.2 (5098663)|METHOD_EXIT|[1]|TargetAnalyticsDashboardController
+12:10:44.2 (5120563)|HEAP_ALLOCATE|[143]|Bytes:5
+12:10:44.2 (5127203)|STATEMENT_EXECUTE|[142]
+12:10:44.2 (5130253)|STATEMENT_EXECUTE|[143]
+12:10:44.2 (5165104)|HEAP_ALLOCATE|[143]|Bytes:105
+12:10:44.2 (5177914)|SYSTEM_METHOD_ENTRY|[1]|UserInfo.UserInfo()
+12:10:44.2 (5183674)|STATEMENT_EXECUTE|[1]
+12:10:44.2 (5193154)|SYSTEM_METHOD_EXIT|[1]|UserInfo
+12:10:44.2 (5207885)|METHOD_ENTRY|[143]||System.UserInfo.getUserId()
+12:10:44.2 (8486168)|METHOD_EXIT|[143]||System.UserInfo.getUserId()
+12:10:44.2 (8521958)|VARIABLE_SCOPE_BEGIN|[143]|userId|String|false|false
+12:10:44.2 (8566459)|VARIABLE_ASSIGNMENT|[143]|userId|"005J1000000jQEtIAM"
+12:10:44.2 (8576149)|STATEMENT_EXECUTE|[144]
+12:10:44.2 (8601079)|METHOD_ENTRY|[144]||System.UserInfo.getUserRoleId()
+12:10:44.2 (8717041)|METHOD_EXIT|[144]||System.UserInfo.getUserRoleId()
+12:10:44.2 (8726601)|VARIABLE_SCOPE_BEGIN|[144]|roleId|String|false|false
+12:10:44.2 (8743812)|VARIABLE_ASSIGNMENT|[144]|roleId|null
+12:10:44.2 (8748712)|STATEMENT_EXECUTE|[146]
+12:10:44.2 (8845953)|HEAP_ALLOCATE|[146]|Bytes:52
+12:10:44.2 (8870774)|CONSTRUCTOR_ENTRY|[146]|01pez000000Iz0D|<init>()|TargetAnalyticsDashboardController.UserContextResult
+12:10:44.2 (8913484)|VARIABLE_SCOPE_BEGIN|[5]|this|TargetAnalyticsDashboardController.UserContextResult|true|false
+12:10:44.2 (8991176)|VARIABLE_ASSIGNMENT|[5]|this|{}|0x6d00b7e0
+12:10:44.2 (9015756)|HEAP_ALLOCATE|[EXTERNAL]|Bytes:6
+12:10:44.2 (9077747)|STATEMENT_EXECUTE|[5]
+12:10:44.2 (9081737)|STATEMENT_EXECUTE|[6]
+12:10:44.2 (9084557)|STATEMENT_EXECUTE|[7]
+12:10:44.2 (9087297)|STATEMENT_EXECUTE|[8]
+12:10:44.2 (9089757)|STATEMENT_EXECUTE|[9]
+12:10:44.2 (9092457)|STATEMENT_EXECUTE|[10]
+12:10:44.2 (9095067)|STATEMENT_EXECUTE|[11]
+12:10:44.2 (9097677)|STATEMENT_EXECUTE|[12]
+12:10:44.2 (9100547)|STATEMENT_EXECUTE|[13]
+12:10:44.2 (9103847)|STATEMENT_EXECUTE|[14]
+12:10:44.2 (9106567)|STATEMENT_EXECUTE|[15]
+12:10:44.2 (9109327)|STATEMENT_EXECUTE|[16]
+12:10:44.2 (9112058)|STATEMENT_EXECUTE|[17]
+12:10:44.2 (9119258)|CONSTRUCTOR_EXIT|[146]|01pez000000Iz0D|<init>()|TargetAnalyticsDashboardController.UserContextResult
+12:10:44.2 (9130758)|VARIABLE_SCOPE_BEGIN|[146]|ctx|TargetAnalyticsDashboardController.UserContextResult|true|false
+12:10:44.2 (9165168)|VARIABLE_ASSIGNMENT|[146]|ctx|{}|0x6d00b7e0
+12:10:44.2 (9173468)|STATEMENT_EXECUTE|[147]
+12:10:44.2 (9194929)|VARIABLE_ASSIGNMENT|[147]|this.userId|"005J1000000jQEtIAM"|0x6d00b7e0
+12:10:44.2 (9202709)|STATEMENT_EXECUTE|[148]
+12:10:44.2 (9224359)|HEAP_ALLOCATE|[148]|Bytes:5
+12:10:44.2 (9236429)|VARIABLE_ASSIGNMENT|[148]|this.isTSM|false|0x6d00b7e0
+12:10:44.2 (9240800)|STATEMENT_EXECUTE|[149]
+12:10:44.2 (9246290)|HEAP_ALLOCATE|[149]|Bytes:4
+12:10:44.2 (9254900)|VARIABLE_ASSIGNMENT|[149]|this.zoneCount|0|0x6d00b7e0
+12:10:44.2 (9259180)|STATEMENT_EXECUTE|[150]
+12:10:44.2 (9261950)|HEAP_ALLOCATE|[150]|Bytes:4
+12:10:44.2 (9268080)|VARIABLE_ASSIGNMENT|[150]|this.territoryCount|0|0x6d00b7e0
+12:10:44.2 (9273300)|STATEMENT_EXECUTE|[152]
+12:10:44.2 (9275600)|STATEMENT_EXECUTE|[157]
+12:10:44.2 (9286610)|METHOD_ENTRY|[157]|01pez000000Iz0D|TargetAnalyticsDashboardController.getScope()
+12:10:44.2 (9318081)|HEAP_ALLOCATE|[88]|Bytes:5
+12:10:44.2 (9325511)|STATEMENT_EXECUTE|[87]
+12:10:44.2 (9328491)|STATEMENT_EXECUTE|[88]
+12:10:44.2 (9337761)|METHOD_ENTRY|[88]||System.UserInfo.getUserId()
+12:10:44.2 (9371452)|METHOD_EXIT|[88]||System.UserInfo.getUserId()
+12:10:44.2 (9400992)|HEAP_ALLOCATE|[88]|Bytes:4
+12:10:44.2 (9413163)|VARIABLE_SCOPE_BEGIN|[88]|userId|Id|false|false
+12:10:44.2 (9878080)|VARIABLE_ASSIGNMENT|[88]|userId|"005J1000000jQEtIAM"
+12:10:44.2 (9979332)|STATEMENT_EXECUTE|[89]
+12:10:44.2 (9982552)|STATEMENT_EXECUTE|[91]
+12:10:44.2 (9995352)|HEAP_ALLOCATE|[91]|Bytes:20
+12:10:44.2 (10011672)|CONSTRUCTOR_ENTRY|[91]|01pez000000Iz0D|<init>()|TargetAnalyticsDashboardController.AccessScope
+12:10:44.2 (10031693)|VARIABLE_SCOPE_BEGIN|[77]|this|TargetAnalyticsDashboardController.AccessScope|true|false
+12:10:44.2 (10070713)|VARIABLE_ASSIGNMENT|[77]|this|{}|0x3f9c0a0f
+12:10:44.2 (10122534)|STATEMENT_EXECUTE|[77]
+12:10:44.2 (10125824)|STATEMENT_EXECUTE|[78]
+12:10:44.2 (10131784)|HEAP_ALLOCATE|[78]|Bytes:4
+12:10:44.2 (10149154)|VARIABLE_ASSIGNMENT|[78]|this.level|"NONE"|0x3f9c0a0f
+12:10:44.2 (10156344)|STATEMENT_EXECUTE|[79]
+12:10:44.2 (10158864)|STATEMENT_EXECUTE|[80]
+12:10:44.2 (10221376)|HEAP_ALLOCATE|[80]|Bytes:4
+12:10:44.2 (10314017)|VARIABLE_ASSIGNMENT|[80]|this.zoneIds|[]|0x3f9c0a0f
+12:10:44.2 (10322237)|STATEMENT_EXECUTE|[81]
+12:10:44.2 (10330447)|HEAP_ALLOCATE|[81]|Bytes:4
+12:10:44.2 (10368918)|VARIABLE_ASSIGNMENT|[81]|this.territoryIds|[]|0x3f9c0a0f
+12:10:44.2 (10379478)|CONSTRUCTOR_EXIT|[91]|01pez000000Iz0D|<init>()|TargetAnalyticsDashboardController.AccessScope
+12:10:44.2 (10386898)|VARIABLE_SCOPE_BEGIN|[91]|sc|TargetAnalyticsDashboardController.AccessScope|true|false
+12:10:44.2 (10423619)|VARIABLE_ASSIGNMENT|[91]|sc|{"level":"NONE","territoryIds":"0x58938e8a","zoneIds":"0x30c48dcf"}|0x3f9c0a0f
+12:10:44.2 (10430539)|STATEMENT_EXECUTE|[93]
+12:10:44.2 (10435029)|HEAP_ALLOCATE|[93]|Bytes:88
+12:10:44.2 (10454249)|HEAP_ALLOCATE|[93]|Bytes:4
+12:10:44.2 (10466489)|HEAP_ALLOCATE|[93]|Bytes:7
+12:10:44.2 (14929412)|SOQL_EXECUTE_BEGIN|[93]|Aggregations:0|SELECT Id, Title__r.Access_Level__c FROM Team_Member__c WHERE User__c = :tmpVar1 LIMIT 1
+12:10:44.2 (14966482)|LIMIT_USAGE|[93]|SOQL|1|100
+12:10:44.2 (14974092)|LIMIT_USAGE|[93]|AGGS|0|300
+12:10:44.2 (36512883)|SOQL_EXECUTE_END|[93]|Rows:1
+12:10:44.2 (36546684)|LIMIT_USAGE|[93]|SOQL_ROWS|1|50000
+12:10:44.2 (36562034)|HEAP_ALLOCATE|[93]|Bytes:8
+12:10:44.2 (36596574)|HEAP_ALLOCATE|[93]|Bytes:124
+12:10:44.2 (36726867)|HEAP_ALLOCATE|[93]|Bytes:8
+12:10:44.2 (36756947)|VARIABLE_SCOPE_BEGIN|[93]|members|List<Team_Member__c>|true|false
+12:10:44.2 (37199474)|VARIABLE_ASSIGNMENT|[93]|members|[{"Title__r":{"Access_Level__c":"Member","Id":"a0Dez000000Np9wEAC"},"Id":"a0Aez000001fEaUEAU","Title__c":"a0Dez000000Np9wEAC"}]|0x3d675bab
+12:10:44.2 (37344326)|STATEMENT_EXECUTE|[100]
+12:10:44.2 (37347757)|STATEMENT_EXECUTE|[101]
+12:10:44.2 (37375557)|HEAP_ALLOCATE|[101]|Bytes:16
+12:10:44.2 (37388077)|VARIABLE_SCOPE_BEGIN|[101]|m|Team_Member__c|true|false
+12:10:44.2 (37460418)|VARIABLE_ASSIGNMENT|[101]|m|{"Title__r":{"Access_Level__c":"Member","Id":"a0Dez000000Np9wEAC"},"Id":"a0Aez000001fEaUEAU","Title__c":"a0Dez000000Np9wEAC"}|0xad00ff
+12:10:44.2 (37469199)|STATEMENT_EXECUTE|[102]
+12:10:44.2 (37647031)|VARIABLE_ASSIGNMENT|[102]|this.teamMemberId|"a0Aez000001fEaUEAU"|0x3f9c0a0f
+12:10:44.2 (37656902)|STATEMENT_EXECUTE|[103]
+12:10:44.2 (37742013)|VARIABLE_SCOPE_BEGIN|[103]|lvl|String|false|false
+12:10:44.2 (37756803)|VARIABLE_ASSIGNMENT|[103]|lvl|"Member"
+12:10:44.2 (37765363)|HEAP_ALLOCATE|[105]|Bytes:5
+12:10:44.2 (37807874)|HEAP_ALLOCATE|[107]|Bytes:4
+12:10:44.2 (37818914)|HEAP_ALLOCATE|[113]|Bytes:9
+12:10:44.2 (37827474)|STATEMENT_EXECUTE|[119]
+12:10:44.2 (37830354)|STATEMENT_EXECUTE|[121]
+12:10:44.2 (37833774)|HEAP_ALLOCATE|[121]|Bytes:6
+12:10:44.2 (37847015)|VARIABLE_ASSIGNMENT|[121]|this.level|"MEMBER"|0x3f9c0a0f
+12:10:44.2 (37853635)|STATEMENT_EXECUTE|[127]
+12:10:44.2 (37913906)|HEAP_ALLOCATE|[EXTERNAL]|Bytes:-4
+12:10:44.2 (37926626)|STATEMENT_EXECUTE|[128]
+12:10:44.2 (37944696)|METHOD_EXIT|[157]|01pez000000Iz0D|TargetAnalyticsDashboardController.getScope()
+12:10:44.2 (37953136)|VARIABLE_SCOPE_BEGIN|[157]|sc|TargetAnalyticsDashboardController.AccessScope|true|false
+12:10:44.2 (38090029)|VARIABLE_ASSIGNMENT|[157]|sc|{"level":"MEMBER","teamMemberId":"a0Aez000001fEaUEAU","territoryIds":"0x58938e8a","zoneIds":"0x30c48dcf"}|0x3f9c0a0f
+12:10:44.2 (38122299)|STATEMENT_EXECUTE|[158]
+12:10:44.2 (38137589)|VARIABLE_ASSIGNMENT|[158]|this.accessLevel|"MEMBER"|0x6d00b7e0
+12:10:44.2 (38144139)|STATEMENT_EXECUTE|[160]
+12:10:44.2 (38148450)|HEAP_ALLOCATE|[160]|Bytes:185
+12:10:44.2 (38171660)|HEAP_ALLOCATE|[160]|Bytes:4
+12:10:44.2 (43271493)|SOQL_EXECUTE_BEGIN|[160]|Aggregations:0|SELECT Id, Name, Territory__c, Territory__r.Name, Territory__r.Zone_custom__c, Territory__r.Zone_custom__r.Name, Territory__r.TSM__c FROM Team_Member__c WHERE User__c = :tmpVar1 LIMIT 1
+12:10:44.2 (43302954)|LIMIT_USAGE|[160]|SOQL|2|100
+12:10:44.2 (43309874)|LIMIT_USAGE|[160]|AGGS|0|300
+12:10:44.2 (68088747)|SOQL_EXECUTE_END|[160]|Rows:1
+12:10:44.2 (68134238)|LIMIT_USAGE|[160]|SOQL_ROWS|2|50000
+12:10:44.2 (68158348)|HEAP_ALLOCATE|[160]|Bytes:8
+12:10:44.2 (68200169)|HEAP_ALLOCATE|[160]|Bytes:266
+12:10:44.2 (68268640)|HEAP_ALLOCATE|[160]|Bytes:8
+12:10:44.2 (68290380)|VARIABLE_SCOPE_BEGIN|[160]|members|List<Team_Member__c>|true|false
+12:10:44.2 (68588125)|VARIABLE_ASSIGNMENT|[160]|members|[{"Territory__c":"a0Cez000008PQHgEAO","Territory__r":{"Zone_custom__c":"a0Fez000000INuDEAW","TSM__c":"a0Aez000001aUqFEAU","Zone_custom__r":{"Name":"West","Id":"a0Fez000000INuDEAW"},"Id":"a0Cez000008PQHgEAO","Name":"PNQ"},"Id":"a0Aez000001fEaUEAU","Name":"CloudPrism Support"}]|0x33ea09e6
+12:10:44.2 (68664667)|STATEMENT_EXECUTE|[169]
+12:10:44.2 (68667276)|STATEMENT_EXECUTE|[170]
+12:10:44.2 (68683757)|HEAP_ALLOCATE|[170]|Bytes:20
+12:10:44.2 (68694697)|VARIABLE_SCOPE_BEGIN|[170]|m|Team_Member__c|true|false
+12:10:44.2 (68783869)|VARIABLE_ASSIGNMENT|[170]|m|{"Territory__c":"a0Cez000008PQHgEAO","Territory__r":{"Zone_custom__c":"a0Fez000000INuDEAW","TSM__c":"a0Aez000001aUqFEAU","Zone_custom__r":{"Name":"West","Id":"a0Fez000000INuDEAW"},"Id":"a0Cez000008PQHgEAO","Name":"PNQ"},"Id":"a0Aez000001fEaUEAU","Name":"CloudPrism Support"}|0x628f52d3
+12:10:44.2 (68792009)|STATEMENT_EXECUTE|[171]
+12:10:44.2 (68830689)|HEAP_ALLOCATE|[171]|Bytes:18
+12:10:44.2 (68854390)|VARIABLE_ASSIGNMENT|[171]|this.teamMemberId|"a0Aez000001fEaUEAU"|0x6d00b7e0
+12:10:44.2 (68859150)|STATEMENT_EXECUTE|[172]
+12:10:44.2 (68884500)|VARIABLE_ASSIGNMENT|[172]|this.teamMemberName|"CloudPrism Support"|0x6d00b7e0
+12:10:44.2 (68891560)|STATEMENT_EXECUTE|[173]
+12:10:44.2 (68910731)|HEAP_ALLOCATE|[173]|Bytes:18
+12:10:44.2 (68925571)|VARIABLE_ASSIGNMENT|[173]|this.territoryId|"a0Cez000008PQHgEAO"|0x6d00b7e0
+12:10:44.2 (68933301)|STATEMENT_EXECUTE|[174]
+12:10:44.2 (69029453)|VARIABLE_ASSIGNMENT|[174]|this.territoryName|"PNQ"|0x6d00b7e0
+12:10:44.2 (69037802)|STATEMENT_EXECUTE|[175]
+12:10:44.2 (69054333)|HEAP_ALLOCATE|[175]|Bytes:18
+12:10:44.2 (69066133)|VARIABLE_ASSIGNMENT|[175]|this.zoneId|"a0Fez000000INuDEAW"|0x6d00b7e0
+12:10:44.2 (69071503)|STATEMENT_EXECUTE|[176]
+12:10:44.2 (69127114)|VARIABLE_ASSIGNMENT|[176]|this.zoneName|"West"|0x6d00b7e0
+12:10:44.2 (69132874)|STATEMENT_EXECUTE|[178]
+12:10:44.2 (69224426)|HEAP_ALLOCATE|[178]|Bytes:5
+12:10:44.2 (69235386)|VARIABLE_ASSIGNMENT|[178]|this.isTSM|false|0x6d00b7e0
+12:10:44.2 (69245266)|HEAP_ALLOCATE|[183]|Bytes:4
+12:10:44.2 (69272386)|HEAP_ALLOCATE|[190]|Bytes:9
+12:10:44.2 (69279626)|STATEMENT_EXECUTE|[183]
+12:10:44.2 (69281746)|STATEMENT_EXECUTE|[207]
+12:10:44.69 (69396428)|CUMULATIVE_LIMIT_USAGE
+12:10:44.69 (69396428)|LIMIT_USAGE_FOR_NS|(default)|
+  Number of SOQL queries: 2 out of 100
+  Number of query rows: 2 out of 50000
+  Number of SOSL queries: 0 out of 20
+  Number of DML statements: 0 out of 0
+  Number of Publish Immediate DML: 0 out of 150
+  Number of DML rows: 0 out of 10000
+  Maximum CPU time: 0 out of 10000
+  Maximum heap size: 0 out of 6000000
+  Number of callouts: 0 out of 100
+  Number of Email Invocations: 0 out of 10
+  Number of future calls: 0 out of 50
+  Number of queueable jobs added to the queue: 0 out of 50
+  Number of Mobile Apex push calls: 0 out of 10
+
+12:10:44.69 (69396428)|TOTAL_EMAIL_RECIPIENTS_QUEUED|0
+12:10:44.69 (69396428)|STATIC_VARIABLE_LIST|
+  int:BYTES:0
+  int:BYTES:0
+  byte[]:DigitOnes:0
+  byte[]:DigitTens:0
+  Boolean:FALSE:0
+  int:MAX_EXPONENT:0
+  double:MAX_VALUE:0
+  int:MAX_VALUE:0
+  int:MIN_EXPONENT:0
+  double:MIN_NORMAL:0
+  double:MIN_VALUE:0
+  int:MIN_VALUE:0
+  double:NEGATIVE_INFINITY:0
+  double:NaN:0
+  double:POSITIVE_INFINITY:0
+  int:PRECISION:0
+  int:SIZE:0
+  int:SIZE:0
+  Boolean:TRUE:0
+  String:__sfdcInnerTypes:0
+  String:_sfdcAdditionalCodeLocations:0
+  String:_sfdcAdditionalCodeLocations:0
+  String:_sfdcAdditionalCodeLocations:0
+  Map<Id,TargetAnalyticsDashboardController.AccessScope>:_static_scopeByUser:0
+  char[]:digits:0
+  long:serialVersionUID:0
+  long:serialVersionUID:0
+  long:serialVersionUID:0
+
+12:10:44.69 (69396428)|CUMULATIVE_LIMIT_USAGE_END
+
+12:10:44.2 (69564111)|CODE_UNIT_FINISHED|TargetAnalyticsDashboardController.getUserContext()
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING_BEGIN
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING|SOQL operations|
+Class.TargetAnalyticsDashboardController.getUserContext: line 160, column 1: [
+            SELECT Id, Name, Territory__c, Territory__r.Name,
+                   Territory__r.Zone_custom__c, Territory__r.Zone_custom__r.Name,
+                   Territory__r.TSM__c
+            FROM Team_Member__c
+            WHERE User__c = :userId
+            LIMIT 1
+        ]: executed 1 time in 30 ms
+Class.TargetAnalyticsDashboardController.getScope: line 93, column 1: [
+            SELECT Id, Title__r.Access_Level__c
+            FROM Team_Member__c
+            WHERE User__c = :userId
+            LIMIT 1
+        ]: executed 1 time in 26 ms
+
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING|No profiling information for SOSL operations
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING|No profiling information for DML operations
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING|method invocations|
+External entry point: public static TargetAnalyticsDashboardController.UserContextResult getUserContext(): executed 1 time in 66 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 157, column 1: private static TargetAnalyticsDashboardController.AccessScope getScope(): executed 1 time in 28 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 143, column 1: global static String getUserId(): executed 1 time in 3 ms
+Class.TargetAnalyticsDashboardController.getScope: line 91, column 1: global TargetAnalyticsDashboardController.AccessScope(): executed 1 time in 1 ms
+Class.TargetAnalyticsDashboardController.getScope: line 100, column 1: global public Boolean isEmpty(): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 169, column 1: global public Boolean isEmpty(): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 144, column 1: global static String getUserRoleId(): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 146, column 1: global TargetAnalyticsDashboardController.UserContextResult(): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getUserContext: line 178, column 1: public static Integer compareTo(Id, Id, Boolean): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getScope: line 88, column 1: global static String getUserId(): executed 1 time in 0 ms
+Class.TargetAnalyticsDashboardController.getScope: line 89, column 1: global public Boolean containsKey(Object): executed 1 time in 0 ms
+
+12:10:44.69 (69594692)|CUMULATIVE_PROFILING_END
+12:10:44.2 (70323134)|CODE_UNIT_FINISHED|apex://TargetAnalyticsDashboardController/ACTION$getUserContext
+12:10:44.2 (70336504)|EXECUTION_FINISHED

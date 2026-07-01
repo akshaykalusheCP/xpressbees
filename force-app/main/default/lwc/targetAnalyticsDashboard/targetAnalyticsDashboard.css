@@ -297,11 +297,13 @@
 .ta-table thead th.col-vol   { color: #064e3b; font-weight: 800; }
 .ta-table thead th.col-yield { color: #9a3412; font-weight: 800; }
 .ta-table thead th.col-epr   { color: #4c1d95; font-weight: 800; }
+.ta-table thead th.col-rr    { color: #0f766e; font-weight: 800; }
 
 .ta-table td.col-rev   { color: #1e3a8a; font-weight: 700; }
 .ta-table td.col-vol   { color: #064e3b; font-weight: 700; }
 .ta-table td.col-yield { color: #9a3412; font-weight: 700; }
 .ta-table td.col-epr   { color: #4c1d95; font-weight: 700; }
+.ta-table td.col-rr    { color: #0f766e; font-weight: 700; }
 
 /* ── History button ──────────────────────────────────────────────────────── */
 .th-history { width: 1%; white-space: nowrap; }

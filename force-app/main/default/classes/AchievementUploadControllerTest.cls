@@ -29,10 +29,14 @@ private class AchievementUploadControllerTest {
         Territory__c terr = new Territory__c(Name = 'Test Territory', Zone_custom__c = zone.Id);
         insert terr;
 
+        Title__c tsmTitle = new Title__c(Name = 'TSM');
+        insert tsmTitle;
+
         // TSM has no User__c — only the direct member maps to an account owner
         Team_Member__c tsm = new Team_Member__c(
             Name            = 'Test TSM',
             Employee_Code__c = 'TSM001',
+            Title__c        = tsmTitle.Id,
             Territory__c    = terr.Id
         );
         insert tsm;
@@ -152,7 +156,7 @@ private class AchievementUploadControllerTest {
 
         System.assertEquals(1, results.size());
         System.assertEquals('Error', results[0].status);
-        System.assert(results[0].message.contains('Invalid date'), results[0].message);
+        System.assert(results[0].message.contains('Invalid value'), results[0].message);
     }
 
     @isTest
@@ -171,7 +175,7 @@ private class AchievementUploadControllerTest {
 
         System.assertEquals(1, results.size());
         System.assertEquals('Error', results[0].status);
-        System.assert(results[0].message.contains('Invalid date'), results[0].message);
+        System.assert(results[0].message.contains('Invalid value'), results[0].message);
     }
 
     @isTest
@@ -190,7 +194,7 @@ private class AchievementUploadControllerTest {
 
         System.assertEquals(1, results.size());
         System.assertEquals('Error', results[0].status);
-        System.assert(results[0].message.contains('Invalid date'), results[0].message);
+        System.assert(results[0].message.contains('Invalid value'), results[0].message);
     }
 
     @isTest

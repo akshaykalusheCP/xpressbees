@@ -170,14 +170,12 @@
                                         </template>
                                         <th colspan={groupColspan} class="th-group col-rev">Revenue (in Lakhs)</th>
                                         <th colspan={groupColspan} class="th-group col-vol">Volume (in Tons)</th>
-                                        <th colspan="2" class="th-group col-yield">Yield</th>
+                                        <th colspan="3" class="th-group col-yield">Yield</th>
+                                        <th colspan="2" class="th-group col-rr">Run Rate (Rev in Lakhs)</th>
                                         <th rowspan="2" class={expPotRevHeaderCls}
                                             data-field="expectedPotentialRevenue" data-type="number" onclick={handleSort}>
-                                            Expected Potential Revenue<span class="sort-arrow">{expPotRevArrow}</span>
+                                            Expected Potential Revenue (in Lakhs)<span class="sort-arrow">{expPotRevArrow}</span>
                                         </th>
-                                        <template if:true={showHistoryBtn}>
-                                            <th rowspan="2" class="ta-table-th th-history">History</th>
-                                        </template>
                                     </tr>
                                     <tr>
                                         <template for:each={metricHeaders} for:item="h">
@@ -186,6 +184,9 @@
                                                 {h.label}<span class="sort-arrow">{h.arrow}</span>
                                             </th>
                                         </template>
+                                        <th class="ta-table-th col-yield">Attainment %</th>
+                                        <th class="ta-table-th col-rr">Current</th>
+                                        <th class="ta-table-th col-rr">Required</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -211,12 +212,10 @@
                                             <td class="col-vol"><span class={row.volBadge}>{row.volAttain}%</span></td>
                                             <td class="num-cell col-yield">{row.yieldTarget}</td>
                                             <td class="num-cell col-yield">{row.yieldAttained}</td>
+                                            <td class="col-yield"><span class={row.yieldAttainBadge}>{row.yieldAttain}%</span></td>
+                                            <td class="num-cell col-rr">{row.currentRR}</td>
+                                            <td class="num-cell col-rr">{row.reqRR}</td>
                                             <td class="num-cell col-epr">{row.expectedPotRev}</td>
-                                            <template if:true={row.rowType}>
-                                                <td class="td-action">
-                                                    <button class="history-btn" data-id={row.id} onclick={handleViewHistory}>View History</button>
-                                                </td>
-                                            </template>
                                         </tr>
                                     </template>
                                 </tbody>
@@ -254,26 +253,40 @@
                                     <table class="ta-table">
                                         <thead>
                                             <tr>
-                                                <th class="ta-table-th ta-table-th-black">Team Member</th>
-                                                <th class="ta-table-th ta-table-th-black">Account</th>
-                                                <th class="ta-table-th ta-table-th-black">Period Label</th>
+                                                <th class={acctHdrMemberName}
+                                                    data-field="memberName" data-type="text" onclick={handleAcctSort}>
+                                                    Team Member<span class="sort-arrow">{acctArrowMemberName}</span>
+                                                </th>
+                                                <th class={acctHdrLabel}
+                                                    data-field="label" data-type="text" onclick={handleAcctSort}>
+                                                    Account<span class="sort-arrow">{acctArrowLabel}</span>
+                                                </th>
+                                                <th class={acctHdrPeriodLabel}
+                                                    data-field="periodLabel" data-type="text" onclick={handleAcctSort}>
+                                                    Period Label<span class="sort-arrow">{acctArrowPeriodLabel}</span>
+                                                </th>
                                                 <th colspan="3" class="th-group col-rev">Revenue (in Lakhs)</th>
                                                 <th colspan="3" class="th-group col-vol">Volume (in Tons)</th>
-                                                <th colspan="2" class="th-group col-yield">Yield</th>
-                                                <th class="ta-table-th col-epr">Expected Potential Revenue</th>
+                                                <th colspan="3" class="th-group col-yield">Yield</th>
+                                                <th colspan="2" class="th-group col-rr">Run Rate (Rev in Lakhs)</th>
+                                                <th class={acctHdrEpr}
+                                                    data-field="expectedPotentialRevenue" data-type="number" onclick={handleAcctSort}>
+                                                    Expected Potential Revenue (in Lakhs)<span class="sort-arrow">{acctArrowEpr}</span>
+                                                </th>
                                             </tr>
                                             <tr>
                                                 <th class="ta-table-th"></th>
                                                 <th class="ta-table-th"></th>
                                                 <th class="ta-table-th"></th>
-                                                <th class="ta-table-th col-rev">Target</th>
-                                                <th class="ta-table-th col-rev">Achieved</th>
-                                                <th class="ta-table-th col-rev">Attainment</th>
-                                                <th class="ta-table-th col-vol">Target</th>
-                                                <th class="ta-table-th col-vol">Achieved</th>
-                                                <th class="ta-table-th col-vol">Attainment</th>
-                                                <th class="ta-table-th col-yield">Target Yield</th>
-                                                <th class="ta-table-th col-yield">Attained Yield</th>
+                                                <template for:each={acctMetricHeaders} for:item="h">
+                                                    <th key={h.key} class={h.cls}
+                                                        data-field={h.field} data-type="number" onclick={handleAcctSort}>
+                                                        {h.label}<span class="sort-arrow">{h.arrow}</span>
+                                                    </th>
+                                                </template>
+                                                <th class="ta-table-th col-yield">Attainment %</th>
+                                                <th class="ta-table-th col-rr">Current</th>
+                                                <th class="ta-table-th col-rr">Required</th>
                                                 <th class="ta-table-th col-epr"></th>
                                             </tr>
                                         </thead>
@@ -295,6 +308,9 @@
                                                     <td class="col-vol"><span class={row.volBadge}>{row.volAttain}%</span></td>
                                                     <td class="num-cell col-yield">{row.yieldTarget}</td>
                                                     <td class="num-cell col-yield">{row.yieldAttained}</td>
+                                                    <td class="col-yield"><span class={row.yieldAttainBadge}>{row.yieldAttain}%</span></td>
+                                                    <td class="num-cell col-rr">{row.currentRR}</td>
+                                                    <td class="num-cell col-rr">{row.reqRR}</td>
                                                     <td class="num-cell col-epr">{row.expectedPotRev}</td>
                                                 </tr>
                                             </template>

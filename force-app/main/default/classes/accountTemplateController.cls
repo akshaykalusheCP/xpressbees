@@ -141,6 +141,26 @@ LIMIT 2000
 
         try {
             /* -----------------------------------------------
+               Resolve Zone and Territory from Team Member
+            ----------------------------------------------- */
+            Id territoryId = null;
+            Id zoneId = null;
+            if (teamMemberId != null) {
+                List<Team_Member__c> members = [
+                    SELECT Territory__c, Territory__r.Zone_custom__c
+                    FROM   Team_Member__c
+                    WHERE  Id = :teamMemberId
+                    LIMIT  1
+                ];
+                if (!members.isEmpty()) {
+                    territoryId = members[0].Territory__c;
+                    zoneId = members[0].Territory__r != null
+                           ? members[0].Territory__r.Zone_custom__c
+                           : null;
+                }
+            }
+
+            /* -----------------------------------------------
                Collect account Ids to find existing records
             ----------------------------------------------- */
             List<Id> accountIds = new List<Id>();
@@ -159,7 +179,7 @@ LIMIT 2000
                 FROM   Account_Target__c
                 WHERE  Qualified_Account__c IN :accountIds
                 AND    Period_Label__c       =  :periodLabel
-               
+
             ]) {
                 existingMap.put(existing.Qualified_Account__c, existing.Id);
             }
@@ -185,8 +205,10 @@ LIMIT 2000
                     rec.Period__c               = periodType;
                     rec.Period_Label__c         = periodLabel;
                 }
-    rec.Parent_Member_Target__c = memberTargetId;
-    rec.Team_Member__c = teamMemberId;
+                rec.Parent_Member_Target__c = memberTargetId;
+                rec.Team_Member__c          = teamMemberId;
+                rec.Territory__c            = territoryId;
+                rec.Zone_C__c                 = zoneId;
 
                 rec.Revenue_Target__c = t.revenueTarget;
                 rec.Volume_Target__c  = t.volumeTarget;

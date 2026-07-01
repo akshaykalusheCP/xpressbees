@@ -46,6 +46,10 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     @track pageNum   = 1;
     @track pageSize  = 25;
 
+    // ── All-Accounts sort (independent of Targets sort) ───────────────────────
+    @track acctSortField = null;
+    @track acctSortDir   = null;
+
     @track isLoading = true;
     @track error     = null;
 
@@ -249,6 +253,8 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             this._activeTab     = 'targets';
             this._showAccounts  = false;
             this._allAccounts   = [];
+            this.acctSortField  = null;
+            this.acctSortDir    = null;
             this._resetSnapshot();
         } catch (e) {
             this.error = this._msg(e);
@@ -412,10 +418,12 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
                 key: 'Yield', label: 'Yield',
                 target:   this._fmtYield(k.yieldTarget),
                 achieved: this._fmtYield(k.yieldAttained),
-                showAop: false, hideAttain: true, hideTarget: false
+                attain:   k.yieldTarget > 0 ? parseFloat((k.yieldAttained / k.yieldTarget * 100).toFixed(1)) : 0,
+                badge:    'attain-badge ' + this._cls(k.yieldTarget > 0 ? (k.yieldAttained / k.yieldTarget * 100) : 0),
+                showAop: false, hideAttain: false, hideTarget: false
             },
             {
-                key: 'ExpPotRev', label: 'Expected Potential Revenue',
+                key: 'ExpPotRev', label: 'Expected Potential Revenue (in Lakhs)',
                 achieved: this._fmt(k.expectedPotentialRevenue > 0 ? k.expectedPotentialRevenue : 0),
                 showAop: false, hideAttain: true, hideTarget: true, hideAchievedLabel: true
             }
@@ -456,7 +464,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
         cols.push(mk('Target', 'revenueTarget'), mk('Achieved', 'revenueAchievement'), mk('Attainment', 'revenueAttainment'));
         if (this.showAopCols) cols.push(mk('AOP', 'aopVolumeTarget'));
         cols.push(mk('Target', 'volumeTarget'), mk('Achieved', 'volumeAchievement'), mk('Attainment', 'volumeAttainment'));
-        cols.push(mk('Target Yield', 'yieldTarget'), mk('Attained Yield', 'yieldAttained'));
+        cols.push(mk('Target Yield', 'yieldTarget'), mk('Achieved Yield', 'yieldAttained'));
         return cols;
     }
 
@@ -469,6 +477,60 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             const av = a[f], bv = b[f];
             if (av == null && bv == null) return 0;
             if (av == null) return 1;  // empty values sink to the bottom either way
+            if (bv == null) return -1;
+            return isText
+                ? dir * String(av).localeCompare(String(bv))
+                : dir * (Number(av) - Number(bv));
+        });
+    }
+
+    // ─── All-Accounts Sorting ──────────────────────────────────────────────────
+
+    _acctArrow(field) {
+        if (this.acctSortField !== field) return '';
+        return this.acctSortDir === 'asc' ? '▲' : '▼';
+    }
+
+    _acctHdrCls(field) {
+        return 'th-sort' + (this.acctSortField === field ? ' th-sorted' : '');
+    }
+
+    get acctHdrMemberName()    { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('memberName'); }
+    get acctArrowMemberName()  { return this._acctArrow('memberName'); }
+    get acctHdrLabel()         { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('label'); }
+    get acctArrowLabel()       { return this._acctArrow('label'); }
+    get acctHdrPeriodLabel()   { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('periodLabel'); }
+    get acctArrowPeriodLabel() { return this._acctArrow('periodLabel'); }
+    get acctHdrEpr()           { return 'ta-table-th col-epr ' + this._acctHdrCls('expectedPotentialRevenue'); }
+    get acctArrowEpr()         { return this._acctArrow('expectedPotentialRevenue'); }
+
+    get acctMetricHeaders() {
+        const mk = (label, field, colorCls) => ({
+            key: field, label, field,
+            cls: 'ta-table-th ' + colorCls + ' ' + this._acctHdrCls(field),
+            arrow: this._acctArrow(field)
+        });
+        return [
+            mk('Target',         'revenueTarget',         'col-rev'),
+            mk('Achieved',       'revenueAchievement',    'col-rev'),
+            mk('Attainment',     'revenueAttainment',     'col-rev'),
+            mk('Target',         'volumeTarget',          'col-vol'),
+            mk('Achieved',       'volumeAchievement',     'col-vol'),
+            mk('Attainment',     'volumeAttainment',      'col-vol'),
+            mk('Target Yield',   'yieldTarget',           'col-yield'),
+            mk('Achieved Yield', 'yieldAttained',         'col-yield'),
+        ];
+    }
+
+    get acctSortedRows() {
+        if (!this.acctSortField) return this._allAccounts;
+        const f = this.acctSortField;
+        const dir = this.acctSortDir === 'asc' ? 1 : -1;
+        const isText = f === 'memberName' || f === 'label' || f === 'periodLabel';
+        return [...this._allAccounts].sort((a, b) => {
+            const av = a[f], bv = b[f];
+            if (av == null && bv == null) return 0;
+            if (av == null) return 1;
             if (bv == null) return -1;
             return isText
                 ? dir * String(av).localeCompare(String(bv))
@@ -514,26 +576,35 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     get tableRows() {
         const rowType = this.rowObjectType;
-        return this.pagedRows.map(r => ({
-            key: r.id,
-            id: r.id,
-            rowType,
-            label: r.label,
-            periodLabel: r.periodLabel,
-            aopRev:       this._fmt(r.aopRevenueTarget),
-            revTarget:    this._fmt(r.revenueTarget),
-            revAchieved:  this._fmt(r.revenueAchievement),
-            revAttain:    r.revenueAttainment,
-            revBadge:     'attain-badge ' + this._cls(r.revenueAttainment || 0),
-            aopVol:       this._fmt(r.aopVolumeTarget),
-            volTarget:    this._fmt(r.volumeTarget),
-            volAchieved:  this._fmt(r.volumeAchievement),
-            volAttain:    r.volumeAttainment,
-            volBadge:     'attain-badge ' + this._cls(r.volumeAttainment || 0),
-            yieldTarget:    this._fmtYield(r.yieldTarget),
-            yieldAttained:  this._fmtYield(r.yieldAttained),
-            expectedPotRev: (r.expectedPotentialRevenue > 0) ? this._fmt(r.expectedPotentialRevenue) : null
-        }));
+        return this.pagedRows.map(r => {
+            const yieldAttain = r.yieldTarget > 0
+                ? parseFloat((r.yieldAttained / r.yieldTarget * 100).toFixed(1))
+                : 0;
+            return {
+                key: r.id,
+                id: r.id,
+                rowType,
+                label: r.label,
+                periodLabel: r.periodLabel,
+                aopRev:       this._fmt(r.aopRevenueTarget),
+                revTarget:    this._fmt(r.revenueTarget),
+                revAchieved:  this._fmt(r.revenueAchievement),
+                revAttain:    r.revenueAttainment,
+                revBadge:     'attain-badge ' + this._cls(r.revenueAttainment || 0),
+                aopVol:       this._fmt(r.aopVolumeTarget),
+                volTarget:    this._fmt(r.volumeTarget),
+                volAchieved:  this._fmt(r.volumeAchievement),
+                volAttain:    r.volumeAttainment,
+                volBadge:     'attain-badge ' + this._cls(r.volumeAttainment || 0),
+                yieldTarget:      this._fmtYield(r.yieldTarget),
+                yieldAttained:    this._fmtYield(r.yieldAttained),
+                yieldAttain,
+                yieldAttainBadge: 'attain-badge ' + this._cls(yieldAttain),
+                expectedPotRev: (r.expectedPotentialRevenue > 0) ? this._fmt(r.expectedPotentialRevenue) : null,
+                currentRR:    this._fmt(r.currentRunRateRevenue),
+                reqRR:        this._fmt(r.requiredRunRateRevenue)
+            };
+        });
     }
 
     get showTable() { return this.rows.length > 0; }
@@ -551,25 +622,34 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     get allAccountsLoading() { return this._allAccountsLoading; }
 
     get allAccountTableRows() {
-        return this._allAccounts.map(r => ({
-            key:           r.id,              // Account_Target__c Id — Period link target
-            accountId:     r.accountId || '', // Qualified_Account__c Id — Account link target
-            label:         r.label,
-            memberName:    r.memberName  || '',
-            periodLabel:   r.periodLabel || '',
-            periodType:    r.periodType  || '',
-            revTarget:     this._fmt(r.revenueTarget),
-            revAchieved:   this._fmt(r.revenueAchievement),
-            revAttain:     r.revenueAttainment,
-            revBadge:      'attain-badge ' + this._cls(r.revenueAttainment || 0),
-            volTarget:     this._fmt(r.volumeTarget),
-            volAchieved:   this._fmt(r.volumeAchievement),
-            volAttain:     r.volumeAttainment,
-            volBadge:      'attain-badge ' + this._cls(r.volumeAttainment || 0),
-            yieldTarget:   this._fmtYield(r.yieldTarget),
-            yieldAttained: this._fmtYield(r.yieldAttained),
-            expectedPotRev: (r.expectedPotentialRevenue > 0) ? this._fmt(r.expectedPotentialRevenue) : null
-        }));
+        return this.acctSortedRows.map(r => {
+            const yieldAttain = r.yieldTarget > 0
+                ? parseFloat((r.yieldAttained / r.yieldTarget * 100).toFixed(1))
+                : 0;
+            return {
+                key:           r.id,
+                accountId:     r.accountId || '',
+                label:         r.label,
+                memberName:    r.memberName  || '',
+                periodLabel:   r.periodLabel || '',
+                periodType:    r.periodType  || '',
+                revTarget:     this._fmt(r.revenueTarget),
+                revAchieved:   this._fmt(r.revenueAchievement),
+                revAttain:     r.revenueAttainment,
+                revBadge:      'attain-badge ' + this._cls(r.revenueAttainment || 0),
+                volTarget:     this._fmt(r.volumeTarget),
+                volAchieved:   this._fmt(r.volumeAchievement),
+                volAttain:     r.volumeAttainment,
+                volBadge:      'attain-badge ' + this._cls(r.volumeAttainment || 0),
+                yieldTarget:      this._fmtYield(r.yieldTarget),
+                yieldAttained:    this._fmtYield(r.yieldAttained),
+                yieldAttain,
+                yieldAttainBadge: 'attain-badge ' + this._cls(yieldAttain),
+                expectedPotRev: (r.expectedPotentialRevenue > 0) ? this._fmt(r.expectedPotentialRevenue) : null,
+                currentRR:    this._fmt(r.currentRunRateRevenue),
+                reqRR:        this._fmt(r.requiredRunRateRevenue)
+            };
+        });
     }
 
     handleShowTargets() {
@@ -629,6 +709,16 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             this.sortDir = type === 'number' ? 'desc' : 'asc';
         }
         this.pageNum = 1;
+    }
+
+    handleAcctSort(event) {
+        const { field, type } = event.currentTarget.dataset;
+        if (this.acctSortField === field) {
+            this.acctSortDir = this.acctSortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.acctSortField = field;
+            this.acctSortDir = type === 'number' ? 'desc' : 'asc';
+        }
     }
 
     handlePageSizeChange(event) {
@@ -979,9 +1069,14 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
         headers.push('Revenue Target (in Lakhs)', 'Revenue Achieved (in Lakhs)', 'Revenue Attainment %');
         if (this.showAopCols) headers.push('AOP Volume (in Tons)');
         headers.push('Volume Target (in Tons)', 'Volume Achieved (in Tons)', 'Volume Attainment %',
-            'Yield Target', 'Yield Attained', 'Expected Potential Revenue');
+            'Yield Target', 'Yield Attained', 'Yield Attainment %',
+            'Current Run Rate (Rev in Lakhs)', 'Required Run Rate (Rev in Lakhs)',
+            'Expected Potential Revenue (in Lakhs)');
 
         const dataRows = this.sortedRows.map(r => {
+            const yieldAttain = r.yieldTarget > 0
+                ? parseFloat((r.yieldAttained / r.yieldTarget * 100).toFixed(1))
+                : 0;
             const row = [r.label || ''];
             if (this.isAllMode) row.push(r.periodLabel || '');
             if (this.showAopCols) row.push(this._fmt(r.aopRevenueTarget));
@@ -997,6 +1092,9 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
                 (r.volumeAttainment != null ? r.volumeAttainment : 0) + '%',
                 this._fmtYield(r.yieldTarget),
                 this._fmtYield(r.yieldAttained),
+                yieldAttain + '%',
+                this._fmt(r.currentRunRateRevenue),
+                this._fmt(r.requiredRunRateRevenue),
                 r.expectedPotentialRevenue > 0 ? this._fmt(r.expectedPotentialRevenue) : '0'
             );
             return row;
@@ -1010,22 +1108,32 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
         const headers = ['Team Member', 'Account', 'Period',
             'Revenue Target (in Lakhs)', 'Revenue Achieved (in Lakhs)', 'Revenue Attainment %',
             'Volume Target (in Tons)', 'Volume Achieved (in Tons)', 'Volume Attainment %',
-            'Yield Target', 'Yield Attained', 'Expected Potential Revenue'];
+            'Yield Target', 'Yield Attained', 'Yield Attainment %',
+            'Current Run Rate (Rev in Lakhs)', 'Required Run Rate (Rev in Lakhs)',
+            'Expected Potential Revenue (in Lakhs)'];
 
-        const dataRows = this._allAccounts.map(r => [
-            r.memberName || '',
-            r.label || '',
-            r.periodLabel || '',
-            this._fmt(r.revenueTarget),
-            this._fmt(r.revenueAchievement),
-            (r.revenueAttainment != null ? r.revenueAttainment : 0) + '%',
-            this._fmt(r.volumeTarget),
-            this._fmt(r.volumeAchievement),
-            (r.volumeAttainment != null ? r.volumeAttainment : 0) + '%',
-            this._fmtYield(r.yieldTarget),
-            this._fmtYield(r.yieldAttained),
-            r.expectedPotentialRevenue > 0 ? this._fmt(r.expectedPotentialRevenue) : '0'
-        ]);
+        const dataRows = this._allAccounts.map(r => {
+            const yieldAttain = r.yieldTarget > 0
+                ? parseFloat((r.yieldAttained / r.yieldTarget * 100).toFixed(1))
+                : 0;
+            return [
+                r.memberName || '',
+                r.label || '',
+                r.periodLabel || '',
+                this._fmt(r.revenueTarget),
+                this._fmt(r.revenueAchievement),
+                (r.revenueAttainment != null ? r.revenueAttainment : 0) + '%',
+                this._fmt(r.volumeTarget),
+                this._fmt(r.volumeAchievement),
+                (r.volumeAttainment != null ? r.volumeAttainment : 0) + '%',
+                this._fmtYield(r.yieldTarget),
+                this._fmtYield(r.yieldAttained),
+                yieldAttain + '%',
+                this._fmt(r.currentRunRateRevenue),
+                this._fmt(r.requiredRunRateRevenue),
+                r.expectedPotentialRevenue > 0 ? this._fmt(r.expectedPotentialRevenue) : '0'
+            ];
+        });
 
         const periodPart = (this.selectedPeriodLabel || this.selectedPeriodType || 'All').replace(/\s/g, '_');
         this._triggerCsvDownload(headers, dataRows, `Target_Analytics_AllAccounts_${periodPart}.csv`);

@@ -3,7 +3,6 @@ private class TargetAnalyticsDashboardControllerTest {
 
     @TestSetup
     static void makeData() {
-        // Titles driving dashboard access levels
         List<Title__c> titles = new List<Title__c>{
             new Title__c(Name = 'CEO',                Access_Level__c = 'India'),
             new Title__c(Name = 'Zone Manager',       Access_Level__c = 'Zone'),
@@ -12,16 +11,12 @@ private class TargetAnalyticsDashboardControllerTest {
         };
         insert titles;
 
-        // Zone
         Zone__c zone = new Zone__c(Name = 'Test Zone');
         insert zone;
 
-        // Territory (TSM set after Team_Member insert)
         Territory__c territory = new Territory__c(Name = 'Test Territory', Zone_custom__c = zone.Id);
         insert territory;
 
-        // Team Member linked to current test user — CEO title so existing
-        // unrestricted assertions keep working under India scope
         Team_Member__c member = new Team_Member__c(
             Name         = 'Test Member',
             Territory__c = territory.Id,
@@ -30,56 +25,49 @@ private class TargetAnalyticsDashboardControllerTest {
         );
         insert member;
 
-        // Mark member as TSM on territory
         territory.TSM__c = member.Id;
         update territory;
 
-        // Zone Target
         Zone_Target__c zt = new Zone_Target__c(
-            Zone_C__c                    = zone.Id,
-            Period__c                    = 'Monthly',
-            Period_Label__c              = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 100,
+            Zone_C__c                     = zone.Id,
+            Period__c                     = 'Monthly',
+            Period_Label__c               = 'June-2026',
+            AOP_Revenue_Target_in_Lacs__c = 120,
+            Revenue_Target__c             = 100,
             Revenue_Achievement__c        = 75,
-            Revenue_Attainment__c         = 75,
-            AOP_Volume_Target_Tons__c     = 200,
-            Volumne_Achievement__c        = 160,
-            Volume_Attainment__c          = 80
+            AOP_Volume_Target_Tons__c     = 240,
+            Volumne_Target__c             = 200,
+            Volumne_Achievement__c        = 160
         );
         insert zt;
 
-        // Territory Target
         Territory_Target__c tt = new Territory_Target__c(
             Territory__c                  = territory.Id,
             Zone_Target__c                = zt.Id,
             Period__c                     = 'Monthly',
             Period_Label__c               = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 100,
+            AOP_Revenue_Target_in_Lacs__c = 120,
+            Revenue_Target__c             = 100,
             Revenue_Achievement__c        = 75,
-            Revenue_Attainment__c         = 75,
-            AOP_Volume_Target_Tons__c     = 200,
-            Volumne_Achievement__c        = 160,
-            Volume_Attainment__c          = 80
+            AOP_Volume_Target_Tons__c     = 240,
+            Volumne_Target__c             = 200,
+            Volumne_Achievement__c        = 160
         );
         insert tt;
 
-        // Member Target
         Member_Target__c mt = new Member_Target__c(
-            Team_Member__c                = member.Id,
-            Territory_Target__c           = tt.Id,
-            Period__c                     = 'Monthly',
-            Period_Label__c               = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 100,
-            Achieved_Revenue__c           = 75,
-            Revenue_Attainment__c         = 75,
-            AOP_Volume_Target_Tons__c     = 200,
-            Achieved_Volume__c            = 160,
-            Volume_Attainment__c          = 80
+            Team_Member__c      = member.Id,
+            Territory_Target__c = tt.Id,
+            Period__c           = 'Monthly',
+            Period_Label__c     = 'June-2026',
+            Revenue_Target__c   = 100,
+            Achieved_Revenue__c = 75,
+            Volumne_Target__c   = 200,
+            Achieved_Volume__c  = 160
         );
         insert mt;
     }
 
-    // Creates a user inside runAs to avoid mixed setup/non-setup DML
     private static User createUser(String profileName) {
         Profile p = [SELECT Id FROM Profile WHERE Name = :profileName LIMIT 1];
         String uniq = String.valueOf(DateTime.now().getTime()) + Math.round(Math.random() * 10000);
@@ -89,13 +77,11 @@ private class TargetAnalyticsDashboardControllerTest {
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_IN', TimeZoneSidKey = 'Asia/Kolkata'
         );
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-            insert u;
-        }
+        System.runAs(new User(Id = UserInfo.getUserId())) { insert u; }
         return u;
     }
 
-    // ─── Existing unrestricted (India scope) coverage ─────────────────────────
+    // ─── User Context ─────────────────────────────────────────────────────────
 
     @isTest
     static void testGetUserContext() {
@@ -104,15 +90,16 @@ private class TargetAnalyticsDashboardControllerTest {
             TargetAnalyticsDashboardController.getUserContext();
         Test.stopTest();
 
-        System.assertNotEquals(null, ctx, 'Context should not be null');
+        System.assertNotEquals(null, ctx);
         System.assertEquals(UserInfo.getUserId(), ctx.userId);
         System.assertEquals('INDIA', ctx.accessLevel, 'CEO title should map to India access');
-        // Running user has a Team_Member record from TestSetup
-        System.assertNotEquals(null, ctx.teamMemberId, 'Team member should be found');
+        System.assertNotEquals(null, ctx.teamMemberId);
         System.assertEquals('Test Territory', ctx.territoryName);
         System.assertEquals('Test Zone', ctx.zoneName);
         System.assertEquals(true, ctx.isTSM);
     }
+
+    // ─── Available Periods ────────────────────────────────────────────────────
 
     @isTest
     static void testGetAvailablePeriods() {
@@ -126,146 +113,134 @@ private class TargetAnalyticsDashboardControllerTest {
         System.assertEquals('June-2026', periods[0].periodLabel);
     }
 
+    // ─── Filter Options ───────────────────────────────────────────────────────
+
     @isTest
-    static void testGetIndiaRollup() {
+    static void testGetZoneOptions() {
         Test.startTest();
-        TargetAnalyticsDashboardController.IndiaKpi kpi =
-            TargetAnalyticsDashboardController.getIndiaRollup('Monthly', 'June-2026');
+        List<TargetAnalyticsDashboardController.FilterOption> opts =
+            TargetAnalyticsDashboardController.getZoneOptions();
         Test.stopTest();
 
-        System.assertEquals(1, kpi.zoneCount);
-        System.assertEquals(100, kpi.revenueTarget);
-        System.assertEquals(75, kpi.revenueAchievement);
-        System.assertEquals(75, kpi.revenueAttainment);
-        System.assertEquals(200, kpi.volumeTarget);
-        System.assertEquals(160, kpi.volumeAchievement);
-        System.assertEquals(80, kpi.volumeAttainment);
+        System.assertEquals(1, opts.size(), 'India scope should see all zones');
+        System.assertEquals('Test Zone', opts[0].label);
     }
 
     @isTest
-    static void testGetZoneBreakdown_all() {
+    static void testGetTerritoryOptions_withZoneId() {
+        Zone__c zone = [SELECT Id FROM Zone__c WHERE Name = 'Test Zone' LIMIT 1];
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null);
+        List<TargetAnalyticsDashboardController.FilterOption> opts =
+            TargetAnalyticsDashboardController.getTerritoryOptions(zone.Id);
         Test.stopTest();
 
-        System.assertEquals(1, rows.size());
-        System.assertEquals('ZONE', rows[0].type);
-        System.assertEquals('Test Zone', rows[0].label);
-        System.assertEquals(100, rows[0].revenueTarget);
-        System.assertEquals(75, rows[0].revenueAchievement);
+        System.assertEquals(1, opts.size());
+        System.assertEquals('Test Territory', opts[0].label);
     }
 
     @isTest
-    static void testGetZoneBreakdown_filtered() {
-        Zone__c zone = [SELECT Id FROM Zone__c LIMIT 1];
+    static void testGetMemberOptions_withTerritoryId() {
+        Territory__c territory = [SELECT Id FROM Territory__c WHERE Name = 'Test Territory' LIMIT 1];
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', zone.Id);
+        List<TargetAnalyticsDashboardController.FilterOption> opts =
+            TargetAnalyticsDashboardController.getMemberOptions(territory.Id);
         Test.stopTest();
 
-        System.assertEquals(1, rows.size());
+        System.assertEquals(1, opts.size());
+        System.assertEquals('Test Member', opts[0].label);
+    }
+
+    // ─── Dashboard Data — INDIA level (zone rows) ─────────────────────────────
+
+    @isTest
+    static void testGetDashboardData_india_zoneRows() {
+        Test.startTest();
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+        Test.stopTest();
+
+        System.assertEquals(1, d.rows.size(), 'India view should show one zone row');
+        System.assertEquals('ZONE', d.rows[0].type);
+        System.assertEquals('Test Zone', d.rows[0].label);
+        System.assertEquals(100, d.rows[0].revenueTarget);
+        System.assertEquals(75,  d.rows[0].revenueAchievement);
+        System.assertEquals(100, d.kpi.revenueTarget);
+        System.assertEquals(75,  d.kpi.revenueAchievement);
     }
 
     @isTest
-    static void testGetZoneBreakdown_allMode() {
+    static void testGetDashboardData_india_allMode() {
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getZoneBreakdown(null, null, null);
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'All', null);
         Test.stopTest();
 
-        System.assertEquals(1, rows.size(), 'All mode aggregates by zone');
-        System.assertEquals(100, rows[0].revenueTarget);
-        System.assertEquals(75, rows[0].revenueAttainment);
+        System.assertEquals(1, d.rows.size(), 'All mode returns one row per period record');
+        System.assertEquals('June-2026', d.rows[0].periodLabel);
     }
 
     @isTest
-    static void testGetTerritoryBreakdown_byZoneId() {
-        Zone__c zone = [SELECT Id FROM Zone__c LIMIT 1];
+    static void testGetDashboardData_india_emptyPeriod() {
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getTerritoryBreakdown('Monthly', 'June-2026', zone.Id, null);
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'January-2020');
         Test.stopTest();
 
-        System.assertEquals(1, rows.size());
-        System.assertEquals('TERRITORY', rows[0].type);
-        System.assertEquals('Test Territory', rows[0].label);
-        System.assertNotEquals(null, rows[0].tsmName, 'TSM name should be populated');
+        System.assertEquals(0, d.rows.size());
+        System.assertEquals(0, d.kpi.revenueTarget);
+    }
+
+    // ─── Dashboard Data — ZONE level (territory rows) ────────────────────────
+
+    @isTest
+    static void testGetDashboardData_zone_territoryRows() {
+        Zone__c zone = [SELECT Id FROM Zone__c WHERE Name = 'Test Zone' LIMIT 1];
+        Test.startTest();
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('ZONE', zone.Id, 'Monthly', 'June-2026');
+        Test.stopTest();
+
+        System.assertEquals(1, d.rows.size());
+        System.assertEquals('TERRITORY', d.rows[0].type);
+        System.assertEquals('Test Territory', d.rows[0].label);
+        System.assertEquals(100, d.rows[0].revenueTarget);
     }
 
     @isTest
-    static void testGetTerritoryBreakdown_byTerritoryId() {
-        Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
+    static void testGetDashboardData_zone_nullParentId() {
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getTerritoryBreakdown('Monthly', 'June-2026', null, territory.Id);
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('ZONE', null, 'Monthly', 'June-2026');
         Test.stopTest();
 
-        System.assertEquals(1, rows.size());
+        System.assertEquals(1, d.rows.size(), 'Null parentId returns all territories in scope');
+        System.assertEquals('TERRITORY', d.rows[0].type);
     }
 
+    // ─── Dashboard Data — TERRITORY level (member rows + tsmName) ────────────
+
     @isTest
-    static void testGetTerritoryBreakdown_all() {
+    static void testGetDashboardData_territory_memberRows() {
+        Territory__c territory = [SELECT Id FROM Territory__c WHERE Name = 'Test Territory' LIMIT 1];
         Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getTerritoryBreakdown('Monthly', 'June-2026', null, null);
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('TERRITORY', territory.Id, 'Monthly', 'June-2026');
         Test.stopTest();
 
-        System.assertEquals(1, rows.size());
+        System.assertEquals(1, d.rows.size());
+        System.assertEquals('MEMBER', d.rows[0].type);
+        System.assertEquals('Test Member', d.rows[0].label);
+        System.assertEquals(100, d.rows[0].revenueTarget);
+        System.assertEquals(75,  d.rows[0].revenueAchievement);
+        System.assertEquals(75,  d.rows[0].revenueAttainment);
+        System.assertEquals('Test Member', d.tsmName, 'TSM name should be populated for territory view');
     }
 
-    @isTest
-    static void testGetMemberBreakdown_byTerritoryId() {
-        Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
-        Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', territory.Id, null);
-        Test.stopTest();
-
-        System.assertEquals(1, rows.size());
-        System.assertEquals('MEMBER', rows[0].type);
-        System.assertEquals('Test Member', rows[0].label);
-        System.assertEquals(100, rows[0].revenueTarget);
-        System.assertEquals(75, rows[0].revenueAchievement);
-        System.assertEquals(75, rows[0].revenueAttainment);
-    }
+    // ─── Dashboard Data — MEMBER level (account rows) ────────────────────────
 
     @isTest
-    static void testGetMemberBreakdown_byMemberId() {
-        Team_Member__c member = [SELECT Id FROM Team_Member__c LIMIT 1];
-        Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', null, member.Id);
-        Test.stopTest();
-
-        System.assertEquals(1, rows.size());
-    }
-
-    @isTest
-    static void testGetMemberBreakdown_all() {
-        Test.startTest();
-        List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', null, null);
-        Test.stopTest();
-
-        System.assertEquals(1, rows.size());
-    }
-
-    @isTest
-    static void testEmptyPeriod() {
-        Test.startTest();
-        TargetAnalyticsDashboardController.IndiaKpi kpi =
-            TargetAnalyticsDashboardController.getIndiaRollup('Monthly', 'January-2020');
-        Test.stopTest();
-
-        System.assertEquals(0, kpi.zoneCount);
-        System.assertEquals(0, kpi.revenueTarget);
-        System.assertEquals(0, kpi.revenueAttainment);
-    }
-
-    @isTest
-    static void testGetAccountBreakdown() {
-        Team_Member__c member = [SELECT Id FROM Team_Member__c LIMIT 1];
+    static void testGetDashboardData_member_accountRows() {
+        Team_Member__c member = [SELECT Id FROM Team_Member__c WHERE Name = 'Test Member' LIMIT 1];
         Member_Target__c mt = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id LIMIT 1];
         Account acc = new Account(Name = 'Test Account', Phone = '9876543210');
         insert acc;
@@ -273,26 +248,217 @@ private class TargetAnalyticsDashboardControllerTest {
             Name = 'AT June', Qualified_Account__c = acc.Id, Team_Member__c = member.Id,
             Parent_Member_Target__c = mt.Id,
             Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            Revenue_Target__c = 30, Achieved_Revenue__c = 15, Revenue_Attainment__c = 50,
-            Volume_Target__c = 60, Achieved_Volume_In_Tons__c = 30, Volume_Attainment__c = 50
+            Revenue_Target__c = 30, Achieved_Revenue__c = 15,
+            Volume_Target__c = 60, Achieved_Volume_In_Tons__c = 30
+        );
+
+        Test.startTest();
+        TargetAnalyticsDashboardController.DashboardData d =
+            TargetAnalyticsDashboardController.getDashboardData('MEMBER', member.Id, 'Monthly', 'June-2026');
+        Test.stopTest();
+
+        System.assertEquals(1, d.rows.size());
+        System.assertEquals('ACCOUNT', d.rows[0].type);
+        System.assertEquals('Test Account', d.rows[0].label);
+        System.assertEquals(acc.Id, d.rows[0].accountId);
+        System.assertEquals(30, d.rows[0].revenueTarget);
+        System.assertEquals(50, d.rows[0].revenueAttainment);
+        System.assertEquals(null, d.rows[0].drillId, 'Account rows have no drill target');
+    }
+
+    // ─── Get All Accounts For View ────────────────────────────────────────────
+
+    @isTest
+    static void testGetAllAccountsForView() {
+        Team_Member__c member = [SELECT Id FROM Team_Member__c WHERE Name = 'Test Member' LIMIT 1];
+        Member_Target__c mt = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :member.Id LIMIT 1];
+        Account acc = new Account(Name = 'View Account', Phone = '9876543210');
+        insert acc;
+        insert new Account_Target__c(
+            Name = 'AT View', Qualified_Account__c = acc.Id, Team_Member__c = member.Id,
+            Parent_Member_Target__c = mt.Id,
+            Period__c = 'Monthly', Period_Label__c = 'June-2026',
+            Revenue_Target__c = 50, Achieved_Revenue__c = 25,
+            Volume_Target__c = 100, Achieved_Volume_In_Tons__c = 50
         );
 
         Test.startTest();
         List<TargetAnalyticsDashboardController.KpiRow> rows =
-            TargetAnalyticsDashboardController.getAccountBreakdown('Monthly', 'June-2026', member.Id);
-        List<TargetAnalyticsDashboardController.KpiRow> allRows =
-            TargetAnalyticsDashboardController.getAccountBreakdown(null, null, member.Id);
+            TargetAnalyticsDashboardController.getAllAccountsForView('INDIA', null, 'Monthly', 'June-2026', false);
         Test.stopTest();
 
         System.assertEquals(1, rows.size());
         System.assertEquals('ACCOUNT', rows[0].type);
-        System.assertEquals('Test Account', rows[0].label);
-        System.assertEquals(acc.Id, rows[0].accountId);
-        System.assertEquals(30, rows[0].revenueTarget);
-        System.assertEquals(50, rows[0].revenueAttainment);
+        System.assertEquals('View Account', rows[0].label);
+        System.assertEquals('Test Member', rows[0].memberName);
+    }
 
-        System.assertEquals(1, allRows.size(), 'All mode aggregates by account');
-        System.assertEquals(50, allRows[0].revenueAttainment);
+    // ─── Target History ───────────────────────────────────────────────────────
+
+    @isTest
+    static void testGetTargetHistory_zone() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        Test.startTest();
+        List<TargetAnalyticsDashboardController.HistoryEntry> entries =
+            TargetAnalyticsDashboardController.getTargetHistory(zt.Id, 'ZONE');
+        Test.stopTest();
+
+        System.assertNotEquals(null, entries);
+    }
+
+    @isTest
+    static void testGetTargetHistory_territory() {
+        Territory_Target__c tt = [SELECT Id FROM Territory_Target__c LIMIT 1];
+        Test.startTest();
+        List<TargetAnalyticsDashboardController.HistoryEntry> entries =
+            TargetAnalyticsDashboardController.getTargetHistory(tt.Id, 'TERRITORY');
+        Test.stopTest();
+
+        System.assertNotEquals(null, entries);
+    }
+
+    @isTest
+    static void testGetTargetHistory_member() {
+        Member_Target__c mt = [SELECT Id FROM Member_Target__c LIMIT 1];
+        Test.startTest();
+        List<TargetAnalyticsDashboardController.HistoryEntry> entries =
+            TargetAnalyticsDashboardController.getTargetHistory(mt.Id, 'MEMBER');
+        Test.stopTest();
+
+        System.assertNotEquals(null, entries);
+    }
+
+    // ─── Target Snapshot — validation guards ─────────────────────────────────
+
+    @isTest
+    static void testGetTargetSnapshot_futureDateA_throws() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        Test.startTest();
+        try {
+            TargetAnalyticsDashboardController.getTargetSnapshot(
+                zt.Id, 'ZONE',
+                String.valueOf(Date.today().addDays(1)),
+                String.valueOf(Date.today().addDays(-1))
+            );
+            System.assert(false, 'Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            System.assert(true);
+        }
+        Test.stopTest();
+    }
+
+    @isTest
+    static void testGetTargetSnapshot_futureDateB_throws() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        Test.startTest();
+        try {
+            TargetAnalyticsDashboardController.getTargetSnapshot(
+                zt.Id, 'ZONE',
+                String.valueOf(Date.today().addDays(-1)),
+                String.valueOf(Date.today().addDays(1))
+            );
+            System.assert(false, 'Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            System.assert(true);
+        }
+        Test.stopTest();
+    }
+
+    @isTest
+    static void testGetTargetSnapshot_sameDates_throws() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        String sameDate = String.valueOf(Date.today().addDays(-1));
+        Test.startTest();
+        try {
+            TargetAnalyticsDashboardController.getTargetSnapshot(zt.Id, 'ZONE', sameDate, sameDate);
+            System.assert(false, 'Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            System.assert(true);
+        }
+        Test.stopTest();
+    }
+
+    // ─── Target Snapshot — normal paths ──────────────────────────────────────
+
+    @isTest
+    static void testGetTargetSnapshot_zone_recordExistedAtBothDates() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        Test.setCreatedDate(zt.Id, Datetime.newInstance(Date.today().addDays(-5), Time.newInstance(0,0,0,0)));
+
+        String dateA = String.valueOf(Date.today().addDays(-3));
+        String dateB = String.valueOf(Date.today().addDays(-1));
+
+        Test.startTest();
+        TargetAnalyticsDashboardController.SnapshotResult res =
+            TargetAnalyticsDashboardController.getTargetSnapshot(zt.Id, 'ZONE', dateA, dateB);
+        Test.stopTest();
+
+        System.assertNotEquals(null, res);
+        System.assertEquals('June-2026', res.periodLabel);
+        System.assertEquals('Test Zone', res.entityName);
+        System.assertEquals(true, res.recordExistedAtDateA);
+        System.assertEquals(true, res.recordExistedAtDateB);
+        System.assertEquals(100,  res.revenueTargetAtDateA);
+        System.assertEquals(100,  res.revenueTargetAtDateB);
+    }
+
+    @isTest
+    static void testGetTargetSnapshot_zone_recordNotExistedAtDateA() {
+        Zone_Target__c zt = [SELECT Id FROM Zone_Target__c LIMIT 1];
+        Test.setCreatedDate(zt.Id, Datetime.now());
+
+        String dateA = String.valueOf(Date.today().addDays(-1));
+        String dateB = String.valueOf(Date.today());
+
+        Test.startTest();
+        TargetAnalyticsDashboardController.SnapshotResult res =
+            TargetAnalyticsDashboardController.getTargetSnapshot(zt.Id, 'ZONE', dateA, dateB);
+        Test.stopTest();
+
+        System.assertEquals(false, res.recordExistedAtDateA);
+        System.assertEquals(true,  res.recordExistedAtDateB);
+        System.assertEquals(null,  res.revenueTargetAtDateA);
+        System.assertEquals(null,  res.volumeTargetAtDateA);
+    }
+
+    @isTest
+    static void testGetTargetSnapshot_territory() {
+        Territory_Target__c tt = [SELECT Id FROM Territory_Target__c LIMIT 1];
+        Test.setCreatedDate(tt.Id, Datetime.newInstance(Date.today().addDays(-5), Time.newInstance(0,0,0,0)));
+
+        Test.startTest();
+        TargetAnalyticsDashboardController.SnapshotResult res =
+            TargetAnalyticsDashboardController.getTargetSnapshot(
+                tt.Id, 'TERRITORY',
+                String.valueOf(Date.today().addDays(-3)),
+                String.valueOf(Date.today().addDays(-1))
+            );
+        Test.stopTest();
+
+        System.assertEquals('June-2026', res.periodLabel);
+        System.assertEquals('Test Territory', res.entityName);
+        System.assertEquals(true, res.recordExistedAtDateA);
+        System.assertEquals(100,  res.revenueTargetAtDateA);
+    }
+
+    @isTest
+    static void testGetTargetSnapshot_member() {
+        Member_Target__c mt = [SELECT Id FROM Member_Target__c LIMIT 1];
+        Test.setCreatedDate(mt.Id, Datetime.newInstance(Date.today().addDays(-5), Time.newInstance(0,0,0,0)));
+
+        Test.startTest();
+        TargetAnalyticsDashboardController.SnapshotResult res =
+            TargetAnalyticsDashboardController.getTargetSnapshot(
+                mt.Id, 'MEMBER',
+                String.valueOf(Date.today().addDays(-3)),
+                String.valueOf(Date.today().addDays(-1))
+            );
+        Test.stopTest();
+
+        System.assertEquals('June-2026', res.periodLabel);
+        System.assertEquals('Test Member', res.entityName);
+        System.assertEquals(true, res.recordExistedAtDateA);
+        System.assertEquals(100,  res.revenueTargetAtDateA);
     }
 
     // ─── Scoped access ────────────────────────────────────────────────────────
@@ -309,13 +475,14 @@ private class TargetAnalyticsDashboardControllerTest {
         );
         insert zm;
 
-        // A second zone managed by this user; the setup zone stays out of scope
         Zone__c myZone = new Zone__c(Name = 'ZM Zone', Zone_Manager__c = zm.Id);
         insert myZone;
         insert new Zone_Target__c(
             Zone_C__c = myZone.Id, Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 50, Revenue_Achievement__c = 25,
-            AOP_Volume_Target_Tons__c = 100, Volumne_Achievement__c = 50
+            AOP_Revenue_Target_in_Lacs__c = 60, Revenue_Target__c = 50,
+            Revenue_Achievement__c = 25,
+            AOP_Volume_Target_Tons__c = 120, Volumne_Target__c = 100,
+            Volumne_Achievement__c = 50
         );
 
         Zone__c otherZone = [SELECT Id FROM Zone__c WHERE Name = 'Test Zone' LIMIT 1];
@@ -326,21 +493,16 @@ private class TargetAnalyticsDashboardControllerTest {
                 TargetAnalyticsDashboardController.getUserContext();
             System.assertEquals('ZONE', ctx.accessLevel);
             System.assertEquals(1, ctx.zoneCount);
-            System.assertEquals(myZone.Id, ctx.zoneId, 'Entry zone must be the managed zone');
+            System.assertEquals(myZone.Id, ctx.zoneId);
 
-            List<TargetAnalyticsDashboardController.KpiRow> rows =
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null);
-            System.assertEquals(1, rows.size(), 'Only the managed zone is visible');
-            System.assertEquals(myZone.Id, rows[0].zoneId);
+            TargetAnalyticsDashboardController.DashboardData d =
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+            System.assertEquals(1, d.rows.size(), 'Only the managed zone is visible');
+            System.assertEquals(myZone.Id, d.rows[0].drillId, 'drillId should be the zone Id');
 
-            TargetAnalyticsDashboardController.IndiaKpi kpi =
-                TargetAnalyticsDashboardController.getIndiaRollup('Monthly', 'June-2026');
-            System.assertEquals(50, kpi.revenueTarget, 'Rollup must cover managed zones only');
-
-            // Requesting an out-of-scope zone explicitly returns nothing
-            List<TargetAnalyticsDashboardController.KpiRow> bypass =
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', otherZone.Id);
-            System.assertEquals(0, bypass.size(), 'Out-of-scope zone filter must return no rows');
+            TargetAnalyticsDashboardController.DashboardData bypass =
+                TargetAnalyticsDashboardController.getDashboardData('ZONE', otherZone.Id, 'Monthly', 'June-2026');
+            System.assertEquals(0, bypass.rows.size(), 'Out-of-scope zone must return no rows');
             Test.stopTest();
         }
     }
@@ -366,15 +528,17 @@ private class TargetAnalyticsDashboardControllerTest {
         Territory_Target__c myTT = new Territory_Target__c(
             Territory__c = myTerritory.Id, Zone_Target__c = zt.Id,
             Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 40, Revenue_Achievement__c = 20,
-            AOP_Volume_Target_Tons__c = 80, Volumne_Achievement__c = 40
+            AOP_Revenue_Target_in_Lacs__c = 48, Revenue_Target__c = 40,
+            Revenue_Achievement__c = 20,
+            AOP_Volume_Target_Tons__c = 96, Volumne_Target__c = 80,
+            Volumne_Achievement__c = 40
         );
         insert myTT;
         insert new Member_Target__c(
             Team_Member__c = tsm.Id, Territory_Target__c = myTT.Id,
             Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 40, Achieved_Revenue__c = 20,
-            AOP_Volume_Target_Tons__c = 80, Achieved_Volume__c = 40
+            Revenue_Target__c = 40, Achieved_Revenue__c = 20,
+            Volumne_Target__c = 80, Achieved_Volume__c = 40
         );
 
         System.runAs(tsmUser) {
@@ -385,18 +549,18 @@ private class TargetAnalyticsDashboardControllerTest {
             System.assertEquals(1, ctx.territoryCount);
             System.assertEquals(myTerritory.Id, ctx.territoryId);
 
-            List<TargetAnalyticsDashboardController.KpiRow> terrs =
-                TargetAnalyticsDashboardController.getTerritoryBreakdown('Monthly', 'June-2026', null, null);
-            System.assertEquals(1, terrs.size(), 'Only the managed territory is visible');
-            System.assertEquals(myTerritory.Id, terrs[0].territoryId);
+            TargetAnalyticsDashboardController.DashboardData terrs =
+                TargetAnalyticsDashboardController.getDashboardData('ZONE', null, 'Monthly', 'June-2026');
+            System.assertEquals(1, terrs.rows.size(), 'Only the managed territory is visible');
+            System.assertEquals(myTerritory.Id, terrs.rows[0].drillId);
 
-            List<TargetAnalyticsDashboardController.KpiRow> members =
-                TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', null, null);
-            System.assertEquals(1, members.size(), 'Only members under the managed territory are visible');
+            TargetAnalyticsDashboardController.DashboardData members =
+                TargetAnalyticsDashboardController.getDashboardData('TERRITORY', myTerritory.Id, 'Monthly', 'June-2026');
+            System.assertEquals(1, members.rows.size(), 'Only members under the managed territory');
 
-            List<TargetAnalyticsDashboardController.KpiRow> zones =
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null);
-            System.assertEquals(0, zones.size(), 'Territory managers see no zone level');
+            TargetAnalyticsDashboardController.DashboardData zones =
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+            System.assertEquals(0, zones.rows.size(), 'Territory managers see no zone level');
             Test.stopTest();
         }
     }
@@ -416,12 +580,11 @@ private class TargetAnalyticsDashboardControllerTest {
         Member_Target__c bdMt = new Member_Target__c(
             Team_Member__c = bd.Id, Territory_Target__c = tt.Id,
             Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 10, Achieved_Revenue__c = 5,
-            AOP_Volume_Target_Tons__c = 20, Achieved_Volume__c = 10
+            Revenue_Target__c = 10, Achieved_Revenue__c = 5,
+            Volumne_Target__c = 20, Achieved_Volume__c = 10
         );
         insert bdMt;
 
-        // Account targets: one for this member, one for someone else's member
         Team_Member__c otherMember = [SELECT Id FROM Team_Member__c WHERE Name = 'Test Member' LIMIT 1];
         Member_Target__c otherMt = [SELECT Id FROM Member_Target__c WHERE Team_Member__c = :otherMember.Id LIMIT 1];
         Account acc1 = new Account(Name = 'BD Account', Phone = '9876543211');
@@ -450,22 +613,19 @@ private class TargetAnalyticsDashboardControllerTest {
                 TargetAnalyticsDashboardController.getUserContext();
             System.assertEquals('MEMBER', ctx.accessLevel);
 
-            List<TargetAnalyticsDashboardController.KpiRow> members =
-                TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', null, null);
-            System.assertEquals(1, members.size(), 'Members see only their own targets');
-            System.assertEquals(bd.Id, members[0].memberId);
+            TargetAnalyticsDashboardController.DashboardData members =
+                TargetAnalyticsDashboardController.getDashboardData('TERRITORY', territory.Id, 'Monthly', 'June-2026');
+            System.assertEquals(1, members.rows.size(), 'Members see only their own member target');
+            System.assertEquals(bd.Id, members.rows[0].drillId);
 
             System.assertEquals(0,
-                TargetAnalyticsDashboardController.getTerritoryBreakdown('Monthly', 'June-2026', null, null).size(),
-                'Members see no territory level');
-            System.assertEquals(0,
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null).size(),
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size(),
                 'Members see no zone level');
 
-            List<TargetAnalyticsDashboardController.KpiRow> accounts =
-                TargetAnalyticsDashboardController.getAccountBreakdown('Monthly', 'June-2026', null);
-            System.assertEquals(1, accounts.size(), 'Members see only their own account targets');
-            System.assertEquals('BD Account', accounts[0].label);
+            TargetAnalyticsDashboardController.DashboardData accounts =
+                TargetAnalyticsDashboardController.getDashboardData('MEMBER', bd.Id, 'Monthly', 'June-2026');
+            System.assertEquals(1, accounts.rows.size(), 'Members see only their own account targets');
+            System.assertEquals('BD Account', accounts.rows[0].label);
             Test.stopTest();
         }
     }
@@ -478,21 +638,18 @@ private class TargetAnalyticsDashboardControllerTest {
             Test.startTest();
             TargetAnalyticsDashboardController.UserContextResult ctx =
                 TargetAnalyticsDashboardController.getUserContext();
-            System.assertEquals('NONE', ctx.accessLevel, 'Unlinked non-admin users get no access');
+            System.assertEquals('NONE', ctx.accessLevel);
 
             System.assertEquals(0,
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null).size());
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size());
             System.assertEquals(0,
-                TargetAnalyticsDashboardController.getMemberBreakdown('Monthly', 'June-2026', null, null).size());
-            System.assertEquals(0,
-                TargetAnalyticsDashboardController.getIndiaRollup('Monthly', 'June-2026').zoneCount);
+                TargetAnalyticsDashboardController.getZoneOptions().size());
             Test.stopTest();
         }
     }
 
     @isTest
     static void testAdminWithAssignmentsKeepsTitleScope() {
-        // Sys admin who is an assigned Zone Manager sees their zones, not all India
         Title__c zmTitle = [SELECT Id FROM Title__c WHERE Access_Level__c = 'Zone' LIMIT 1];
         Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
         User adminUser = createUser('System Administrator');
@@ -505,8 +662,10 @@ private class TargetAnalyticsDashboardControllerTest {
         insert myZone;
         insert new Zone_Target__c(
             Zone_C__c = myZone.Id, Period__c = 'Monthly', Period_Label__c = 'June-2026',
-            AOP_Revenue_Target_in_Lacs__c = 60, Revenue_Achievement__c = 30,
-            AOP_Volume_Target_Tons__c = 120, Volumne_Achievement__c = 60
+            AOP_Revenue_Target_in_Lacs__c = 72, Revenue_Target__c = 60,
+            Revenue_Achievement__c = 30,
+            AOP_Volume_Target_Tons__c = 144, Volumne_Target__c = 120,
+            Volumne_Achievement__c = 60
         );
 
         System.runAs(adminUser) {
@@ -515,18 +674,16 @@ private class TargetAnalyticsDashboardControllerTest {
                 TargetAnalyticsDashboardController.getUserContext();
             System.assertEquals('ZONE', ctx.accessLevel, 'Assigned manager scope wins over admin bypass');
 
-            List<TargetAnalyticsDashboardController.KpiRow> rows =
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null);
-            System.assertEquals(1, rows.size(), 'Only the managed zone is visible');
-            System.assertEquals(myZone.Id, rows[0].zoneId);
+            TargetAnalyticsDashboardController.DashboardData d =
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026');
+            System.assertEquals(1, d.rows.size(), 'Only the managed zone is visible');
+            System.assertEquals(myZone.Id, d.rows[0].drillId);
             Test.stopTest();
         }
     }
 
     @isTest
     static void testAdminBypassesTitleScope() {
-        // Sys admin linked to a Zone Manager member with NO zone assignments
-        // must still see everything, not an empty zone scope
         Title__c zmTitle = [SELECT Id FROM Title__c WHERE Access_Level__c = 'Zone' LIMIT 1];
         Territory__c territory = [SELECT Id FROM Territory__c LIMIT 1];
         User adminUser = createUser('System Administrator');
@@ -539,10 +696,10 @@ private class TargetAnalyticsDashboardControllerTest {
             Test.startTest();
             TargetAnalyticsDashboardController.UserContextResult ctx =
                 TargetAnalyticsDashboardController.getUserContext();
-            System.assertEquals('INDIA', ctx.accessLevel, 'Admins bypass title-based scoping');
+            System.assertEquals('INDIA', ctx.accessLevel, 'Admins with no zone assignments bypass to India');
 
             System.assertEquals(1,
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null).size());
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size());
             Test.stopTest();
         }
     }
@@ -558,7 +715,7 @@ private class TargetAnalyticsDashboardControllerTest {
             System.assertEquals('INDIA', ctx.accessLevel, 'Unlinked admins get the full India view');
 
             System.assertEquals(1,
-                TargetAnalyticsDashboardController.getZoneBreakdown('Monthly', 'June-2026', null).size());
+                TargetAnalyticsDashboardController.getDashboardData('INDIA', null, 'Monthly', 'June-2026').rows.size());
             Test.stopTest();
         }
     }
