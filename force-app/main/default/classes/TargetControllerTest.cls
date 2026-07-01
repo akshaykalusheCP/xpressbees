@@ -644,4 +644,246 @@ private class TargetControllerTest {
 
         System.assertEquals(true, result.duplicateFound, 'Should detect duplicate member targets');
     }
+
+    // =========================================================================
+    // Save operations and DML tests (critical path for coverage)
+    // =========================================================================
+
+    @IsTest
+    static void saveZoneTargetCreatesRecord() {
+        Zone__c zone = new Zone__c(Name = 'Save Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Monthly', 2026, 'equal', 'June-2026', 5000, 100);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id, Revenue_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size(), 'Zone target should be created');
+        System.assertEquals(5000, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void saveTerritoryTargetCreatesRecord() {
+        Zone__c zone = new Zone__c(Name = 'Terr Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Save Territory', Zone_custom__c = zone.Id);
+        insert territory;
+
+        Zone_Target__c zoneTarget = new Zone_Target__c(
+            Zone_C__c = zone.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'July-2026',
+            Revenue_Target__c = 5000,
+            Volumne_Target__c = 100
+        );
+        insert zoneTarget;
+
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'July-2026', 2500, 50);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Territory_Target__c> targets = [SELECT Id, Revenue_Target__c FROM Territory_Target__c WHERE Territory__c = :territory.Id];
+        System.assertEquals(1, targets.size(), 'Territory target should be created');
+        System.assertEquals(2500, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void saveMemberTargetCreatesRecord() {
+        Zone__c zone = new Zone__c(Name = 'Member Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Member Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c member = new Team_Member__c(Name = 'Save Member', Territory__c = territory.Id);
+        insert member;
+
+        Zone_Target__c zoneTarget = new Zone_Target__c(
+            Zone_C__c = zone.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'August-2026',
+            Revenue_Target__c = 5000,
+            Volumne_Target__c = 100
+        );
+        insert zoneTarget;
+
+        Territory_Target__c ttarget = new Territory_Target__c(
+            Territory__c = territory.Id,
+            Zone_Target__c = zoneTarget.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'August-2026',
+            Revenue_Target__c = 2500,
+            Volumne_Target__c = 50
+        );
+        insert ttarget;
+
+        String payload = buildPayload('Member', member.Id, 'Monthly', 2026, 'equal', 'August-2026', 1000, 20);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Member_Target__c> targets = [SELECT Id, Revenue_Target__c FROM Member_Target__c WHERE Team_Member__c = :member.Id];
+        System.assertEquals(1, targets.size(), 'Member target should be created');
+        System.assertEquals(1000, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void saveAllZoneTargetsHandlesPayload() {
+        Zone__c z1 = new Zone__c(Name = 'Bulk Zone 1');
+        insert z1;
+
+        String payload = JSON.serialize(new Map<String, Object>{
+            'period' => 'Monthly',
+            'year' => 2026,
+            'zones' => new List<Object>{
+                new Map<String, Object>{
+                    'zoneId' => z1.Id,
+                    'periodRows' => new List<Object>{
+                        new Map<String, Object>{ 'label' => 'September-2026', 'revenue' => 6000, 'volume' => 120 }
+                    }
+                }
+            }
+        });
+
+        Test.startTest();
+        try {
+            TargetController.saveAllZoneTargets(payload);
+            System.assert(true, 'saveAllZoneTargets completed without error');
+        } catch (Exception e) {
+            System.assert(false, 'saveAllZoneTargets should not throw: ' + e.getMessage());
+        }
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void saveTargetWithCustomSplits() {
+        Zone__c zone = new Zone__c(Name = 'Custom Split Zone');
+        insert zone;
+        Territory__c t1 = new Territory__c(Name = 'Territory 1', Zone_custom__c = zone.Id);
+        Territory__c t2 = new Territory__c(Name = 'Territory 2', Zone_custom__c = zone.Id);
+        insert new List<Territory__c>{ t1, t2 };
+
+        List<Id> childIds = new List<Id>{ t1.Id, t2.Id };
+        List<Decimal> revPcts = new List<Decimal>{ 60, 40 };
+        List<Decimal> volPcts = new List<Decimal>{ 70, 30 };
+
+        String payload = buildCustomPayload('Zone', zone.Id, 'Monthly', 2026, 'October-2026', 10000, 200, childIds, revPcts, volPcts);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id, Revenue_Target__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size(), 'Zone target with custom splits should be created');
+        System.assertEquals(10000, targets[0].Revenue_Target__c);
+    }
+
+    @IsTest
+    static void previewReverseImpactReturnsResult() {
+        Zone__c zone = new Zone__c(Name = 'Impact Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Impact Territory', Zone_custom__c = zone.Id);
+        insert territory;
+
+        Zone_Target__c zoneTarget = new Zone_Target__c(
+            Zone_C__c = zone.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'November-2026',
+            Revenue_Target__c = 10000,
+            Volumne_Target__c = 200
+        );
+        insert zoneTarget;
+
+        Territory_Target__c ttarget = new Territory_Target__c(
+            Territory__c = territory.Id,
+            Zone_Target__c = zoneTarget.Id,
+            Period__c = 'Monthly',
+            Period_Label__c = 'November-2026',
+            Revenue_Target__c = 5000,
+            Volumne_Target__c = 100
+        );
+        insert ttarget;
+
+        String payload = buildPayload('Territory', territory.Id, 'Monthly', 2026, 'equal', 'November-2026', 7000, 140);
+
+        Test.startTest();
+        TargetController.ReverseImpactResult impact = TargetController.previewReverseImpact(payload);
+        Test.stopTest();
+
+        System.assertNotEquals(null, impact, 'ReverseImpactResult should be returned');
+        System.assertNotEquals(null, impact.level, 'Level should be set');
+    }
+
+    @IsTest
+    static void saveTargetWithQuarterlyPeriod() {
+        Zone__c zone = new Zone__c(Name = 'Quarterly Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Quarterly', 2026, 'equal', 'Q1-2026', 15000, 300);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id, Period__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size());
+        System.assertEquals('Quarterly', targets[0].Period__c);
+    }
+
+    @IsTest
+    static void saveTargetWithAnnualPeriod() {
+        Zone__c zone = new Zone__c(Name = 'Annual Zone');
+        insert zone;
+
+        String payload = buildPayload('Zone', zone.Id, 'Annually', 2026, 'equal', 'Annual-2026', 50000, 1000);
+
+        Test.startTest();
+        TargetController.saveTarget(payload);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id, Period__c FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(1, targets.size());
+        System.assertEquals('Annually', targets[0].Period__c);
+    }
+
+    @IsTest
+    static void saveTargetCanCreateMultiplePeriods() {
+        Zone__c zone = new Zone__c(Name = 'Multi Period Zone');
+        insert zone;
+
+        String payload1 = buildPayload('Zone', zone.Id, 'Monthly', 2027, 'equal', 'January-2027', 1000, 20);
+
+        Test.startTest();
+        TargetController.saveTarget(payload1);
+
+        // Save different period
+        String payload2 = buildPayload('Zone', zone.Id, 'Monthly', 2027, 'equal', 'February-2027', 2000, 40);
+        TargetController.saveTarget(payload2);
+        Test.stopTest();
+
+        List<Zone_Target__c> targets = [SELECT Id FROM Zone_Target__c WHERE Zone_C__c = :zone.Id];
+        System.assertEquals(2, targets.size(), 'Should support multiple periods for same zone');
+    }
+
+    @IsTest
+    static void hierarchyNavigationWorksAtAllLevels() {
+        Zone__c zone = new Zone__c(Name = 'Nav Zone');
+        insert zone;
+        Territory__c territory = new Territory__c(Name = 'Nav Territory', Zone_custom__c = zone.Id);
+        insert territory;
+        Team_Member__c member = new Team_Member__c(Name = 'Nav Member', Territory__c = territory.Id);
+        insert member;
+
+        Test.startTest();
+        List<TargetController.HierarchyNode> zoneNodes = TargetController.getChildNodes(zone.Id, 'Zone');
+        List<TargetController.HierarchyNode> terrNodes = TargetController.getChildNodes(territory.Id, 'Territory');
+        Test.stopTest();
+
+        System.assertNotEquals(null, zoneNodes, 'Zone should return child nodes');
+        System.assertNotEquals(null, terrNodes, 'Territory should return child nodes');
+    }
 }
