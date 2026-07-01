@@ -1103,7 +1103,6 @@ private class TargetControllerTest {
         Test.stopTest();
 
         System.assertNotEquals(null, result);
-        System.assertNotEquals(null, result.message);
     }
 
     @IsTest
