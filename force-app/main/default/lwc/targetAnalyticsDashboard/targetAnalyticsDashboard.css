@@ -124,6 +124,48 @@
 }
 .back-btn:hover { background: #f0fdfa; border-color: #99f6e4; }
 
+.snapshot-toggle-btn {
+    background: #ffffff;
+    border: 1.5px solid #0f766e;
+    border-radius: 6px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f766e;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.snapshot-toggle-btn:hover { background: #f0fdfa; }
+.snapshot-toggle-btn_active { background: #0f766e; color: #ffffff; }
+.snapshot-toggle-btn_active:hover { background: #0d6460; color: #ffffff; }
+
+.snapshot-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e8edf2;
+}
+.snapshot-header-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+}
+.snapshot-close-btn {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+.snapshot-close-btn:hover { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
 .tsm-line {
     margin-left: auto;
     color: #64748b;
@@ -331,18 +373,180 @@
     margin: 2px 0 0;
 }
 
-.snapshot-controls {
+/* ── Comparison type pill row ─────────────────────────────────────────────── */
+.snap-type-row {
     display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 10px;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 16px;
+    flex-wrap: wrap;
 }
 
-.snapshot-record-picker { min-width: 200px; flex: 0 1 240px; }
-.snapshot-date          { min-width: 140px; flex: 0 1 160px; }
+.snap-type-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+}
 
-.snapshot-btn-wrap { padding-bottom: 3px; }
+.snap-type-pill {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 5px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.snap-type-pill:hover { border-color: #0f766e; color: #0f766e; }
+.snap-type-pill_active { background: #0f766e; border-color: #0f766e; color: #ffffff; }
+
+/* ── Comparison mode toggle row ──────────────────────────────────────────── */
+.snap-mode-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.snap-mode-btn {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.snap-mode-btn:hover { border-color: #0f766e; color: #0f766e; }
+.snap-mode-btn_active { background: #f0fdfa; border-color: #0f766e; color: #0f766e; }
+
+/* ── Searchable custom combobox ───────────────────────────────────────────── */
+.snap-cb-wrap {
+    position: relative;
+    min-width: 200px;
+    flex-shrink: 0;
+}
+.snap-cb-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #3e3e3c;
+    margin-bottom: 4px;
+    line-height: 1.5;
+}
+.snap-cb-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 12px;
+    background: #fff;
+    border: 1px solid #dddbda;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #3e3e3c;
+    text-align: left;
+    box-sizing: border-box;
+}
+.snap-cb-trigger:hover { border-color: #0070d2; }
+.snap-cb-trigger:focus { outline: 2px solid #0070d2; outline-offset: 1px; }
+.snap-cb-display { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snap-cb-placeholder { flex: 1; color: #9e9e9e; }
+.snap-cb-arrow { font-size: 10px; color: #706e6b; margin-left: 8px; flex-shrink: 0; }
+.snap-cb-panel {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #dddbda;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.18);
+    z-index: 200;
+    overflow: hidden;
+}
+.snap-cb-si-a, .snap-cb-si-b {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13px;
+    color: #3e3e3c;
+    box-sizing: border-box;
+    outline: none;
+}
+.snap-cb-si-a:focus, .snap-cb-si-b:focus { background: #f8fcff; border-bottom-color: #0070d2; }
+.snap-cb-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 200px;
+    overflow-y: auto;
+}
+.snap-cb-option {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #3e3e3c;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.snap-cb-option:hover { background: #f3f2f2; }
+
+/* ── Same-entity dates picker row ────────────────────────────────────────── */
+.snap-dates-grid {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+/* ── Entity vs Entity picker grid ────────────────────────────────────────── */
+.snap-entity-grid {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.snap-entity-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 200px;
+    min-width: 180px;
+}
+
+.snap-entity-vs {
+    font-size: 13px;
+    font-weight: 700;
+    color: #94a3b8;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+    text-align: center;
+    min-width: 28px;
+}
+
+.snap-entity-action {
+    display: flex;
+    align-items: flex-end;
+    padding-bottom: 3px;
+    flex-shrink: 0;
+}
+
+.snapshot-date { min-width: 140px; }
 
 .snapshot-compare-btn {
     background: #0f766e;
@@ -391,12 +595,24 @@
 .snapshot-block-b     { background: #eff6ff; border: 1px solid #bfdbfe; }
 .snapshot-block-delta { background: #fafafa; border: 1px solid #e2e8f0; }
 
-.snapshot-block-date {
-    font-size: 13px;
+.snapshot-block-name {
+    font-size: 14px;
     font-weight: 700;
     color: #0f172a;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.snapshot-block-date {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
     margin-bottom: 12px;
     white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
 }
 
 .snapshot-metric-row {
@@ -409,6 +625,10 @@
 .snapshot-metric-row:last-child { border-bottom: none; }
 .snapshot-metric-label { font-size: 12px; color: #64748b; }
 .snapshot-metric-val   { font-size: 13px; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+
+.snapshot-mtd-row { background: rgba(13,148,136,0.04); }
+.snapshot-mtd-row .snapshot-metric-label { color: #0d9488; font-size: 11px; }
+.snapshot-mtd-row .snapshot-metric-val   { color: #0d9488; font-size: 12px; }
 
 .snapshot-group-label {
     font-size: 10px;
@@ -457,6 +677,234 @@
 .delta-badge.delta-up      { background: #dcfce7; color: #15803d; }
 .delta-badge.delta-down    { background: #fee2e2; color: #b91c1c; }
 .delta-badge.delta-neutral { background: #f1f5f9; color: #64748b; }
+
+/* ── Growth % badges ─────────────────────────────────────────────────────── */
+.growth-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.growth-badge.growth-pos     { background: #dcfce7; color: #15803d; }
+.growth-badge.growth-neg     { background: #fee2e2; color: #b91c1c; }
+.growth-badge.growth-neutral { background: #f1f5f9; color: #64748b; }
+
+/* ── Chart sub-tab bar ───────────────────────────────────────────────────── */
+.chart-subtab-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0 14px;
+    flex-wrap: wrap;
+}
+.chart-subtab {
+    padding: 6px 16px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.chart-subtab-active {
+    background: #1e3a5f;
+    color: #ffffff;
+    border-color: #1e3a5f;
+}
+.chart-dl-inline {
+    margin-left: auto;
+}
+
+/* ── Growth Bar Chart ────────────────────────────────────────────────────── */
+.gchart-legend {
+    display: flex;
+    gap: 20px;
+    padding: 10px 0 6px;
+    flex-wrap: wrap;
+}
+.gchart-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #475569;
+    font-weight: 500;
+}
+.glegend-swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+.glegend-prev3 { background: #fb923c; }
+.glegend-prev2 { background: #34d399; }
+.glegend-prev1 { background: #a78bfa; }
+.glegend-cur   { background: #2563eb; }
+
+.gchart-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e3a5f;
+    padding: 16px 0 8px;
+    border-top: 2px solid #bfdbfe;
+    margin-top: 16px;
+}
+.gchart-section-title-vol {
+    color: #166534;
+    border-top-color: #bbf7d0;
+}
+.gchart-scroll {
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e8edf2;
+    border-radius: 10px;
+    padding: 16px;
+}
+
+/* Y-axis + plot layout */
+.gchart-plot-outer {
+    display: flex;
+    gap: 0;
+    align-items: flex-start;
+}
+.gchart-yaxis {
+    width: 48px;
+    height: 204px;       /* matches bars-wrap so labels align */
+    padding-top: 24px;
+    box-sizing: border-box;
+    position: relative;
+    flex-shrink: 0;
+    border-right: 1px solid #e2e8f0;
+    margin-right: 6px;
+}
+.gchart-ylabel {
+    position: absolute;
+    right: 6px;
+    font-size: 9px;
+    color: #94a3b8;
+    white-space: nowrap;
+    transform: translateY(50%);
+    text-align: right;
+}
+.gchart-plot {
+    flex: 1;
+    overflow-x: auto;
+}
+
+/* Chart area with gridlines */
+.gchart-area {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 0 8px 0 0;
+    position: relative;
+}
+.gchart-gridline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: #e8edf2;
+    z-index: 0;
+    pointer-events: none;
+}
+
+/* Group and bars */
+.gchart-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+}
+.gchart-bars-wrap {
+    position: relative;
+    height: 204px;       /* 180px bars + 24px top padding for value labels */
+    padding-top: 24px;
+    box-sizing: border-box;
+    border-bottom: 2px solid #cbd5e1;
+}
+.gchart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 100%;        /* 180px content area inside the 24px-padded wrap */
+}
+.gbar {
+    width: 28px;
+    border-radius: 3px 3px 0 0;
+    cursor: default;
+    transition: opacity 0.15s;
+    min-height: 3px;
+    position: relative;
+}
+.gbar:hover { opacity: 0.8; }
+.gbar-prev3 { background: #fb923c; }
+.gbar-prev2 { background: #34d399; }
+.gbar-prev1 { background: #a78bfa; }
+.gbar-cur   { background: #2563eb; }
+
+/* Value label above each bar */
+.gbar-val {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 8px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+    padding-bottom: 3px;
+    line-height: 1;
+}
+
+/* Group labels */
+.gchart-group-label {
+    font-size: 10px;
+    font-weight: 600;
+    color: #334155;
+    text-align: center;
+    max-width: 110px;
+    word-break: break-word;
+    line-height: 1.3;
+    margin-top: 2px;
+}
+.gchart-group-zone {
+    font-size: 9px;
+    color: #94a3b8;
+    text-align: center;
+    max-width: 110px;
+    word-break: break-word;
+    line-height: 1.2;
+}
+.gchart-group-territory {
+    font-size: 9px;
+    color: #64748b;
+    text-align: center;
+    max-width: 110px;
+    word-break: break-word;
+    line-height: 1.2;
+    font-style: italic;
+}
+
+/* Growth badge (current vs prev1) */
+.gchart-growth-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 10px;
+    white-space: nowrap;
+    margin-top: 1px;
+}
+.gchart-growth-pos     { color: #15803d; background: #dcfce7; }
+.gchart-growth-neg     { color: #b91c1c; background: #fee2e2; }
+.gchart-growth-neutral { color: #64748b; background: #f1f5f9; }
 
 /* ── History Modal ───────────────────────────────────────────────────────── */
 .modal-backdrop {
@@ -662,6 +1110,8 @@
 .attain-badge.attain-red   { background: #fee2e2; color: #b91c1c; }
 
 /* ── Chart View table ─────────────────────────────────────────────────────── */
+.chart-table thead th         { text-align: center; }
+.chart-table tbody td         { text-align: center; }
 .chart-table .chart-th-tsm  { min-width: 130px; }
 .chart-table .chart-th-zone { min-width: 90px; }
 .chart-table .chart-th-terr { min-width: 80px; }
@@ -669,10 +1119,39 @@
 .chart-table .chart-th-prev { color: #64748b; }
 .chart-table .chart-prev-cell { color: #64748b; }
 .chart-table .chart-cur-cell  { color: #0369a1; font-weight: 700; }
-.chart-table .chart-zone-cell { font-weight: 700; color: #1e293b; }
-.chart-total-row td           { background: #f1f5f9; font-weight: 700; border-top: 2px solid #cbd5e1; }
+.chart-table .chart-zone-cell { font-weight: 700; color: #1e293b; vertical-align: middle; border-right: 2px solid #cbd5e1; }
+.chart-total-row td           { background: #f1f5f9; font-weight: 700; border-top: 2px solid #cbd5e1; text-align: center; }
+.chart-table tr.zone-group-border td { border-top: 3px solid #475569; }
 .chart-total-label            { color: #0f172a; }
 .chart-loading { padding: 24px; text-align: center; color: #64748b; font-size: 14px; }
+.chart-table .chart-th-cur-vol { background: #dcfce7; color: #15803d; font-weight: 800; }
+.chart-table .chart-cur-vol-cell { color: #15803d; font-weight: 700; }
+/* ── Chart View download bar ──────────────────────────────────────────────── */
+.chart-download-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+}
+
+.chart-section-title {
+    font-size: 14px;
+    font-weight: 800;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    letter-spacing: 0.2px;
+}
+.chart-section-title-rev {
+    color: #1e3a8a;
+    background: #eff6ff;
+    border-left: 4px solid #3b82f6;
+}
+.chart-section-title-vol {
+    color: #064e3b;
+    background: #f0fdf4;
+    border-left: 4px solid #10b981;
+    margin-top: 20px;
+}
 
 /* ── Sortable headers ────────────────────────────────────────────────────── */
 .th-sort { cursor: pointer; user-select: none; }

@@ -60,6 +60,7 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public String  memberName;
         @AuraEnabled public String  accountId;    // Qualified_Account__c — link target for account column
         @AuraEnabled public String  periodType;   // Period__c — shown in period column of accounts table
+        @AuraEnabled public String  zoneName;     // Zone name for the All Accounts table
     }
 
     public class ChartRow {
@@ -79,6 +80,16 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public Decimal mtdAttainPct;
         @AuraEnabled public Decimal currentRunRate;
         @AuraEnabled public Decimal requiredRunRate;
+        // Volume (Tons) fields
+        @AuraEnabled public Decimal volBudgetTarget;
+        @AuraEnabled public Decimal volMtdTarget;
+        @AuraEnabled public Decimal volMtdAchievement;
+        @AuraEnabled public Decimal volPrev1Achievement;
+        @AuraEnabled public Decimal volPrev2Achievement;
+        @AuraEnabled public Decimal volPrev3Achievement;
+        @AuraEnabled public Decimal volMtdAttainPct;
+        @AuraEnabled public Decimal volCurrentRunRate;
+        @AuraEnabled public Decimal volRequiredRunRate;
     }
 
     public class DashboardData {
@@ -745,6 +756,13 @@ public with sharing class TargetAnalyticsDashboardController {
         @AuraEnabled public Boolean recordExistedAtDateB;
         @AuraEnabled public String  periodLabel;
         @AuraEnabled public String  entityName;
+        // entity-vs-entity comparison extras
+        @AuraEnabled public String  entityNameA;
+        @AuraEnabled public String  entityNameB;
+        @AuraEnabled public String  periodLabelA;
+        @AuraEnabled public String  periodLabelB;
+        @AuraEnabled public Datetime recordCreatedDateA;
+        @AuraEnabled public Datetime recordCreatedDateB;
     }
 
     private class HistLine {
@@ -770,25 +788,25 @@ public with sharing class TargetAnalyticsDashboardController {
             Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
             for (Zone_Target__History h : [
                 SELECT Field, OldValue, NewValue, CreatedDate, CreatedBy.Name
-                FROM Zone_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC
+                FROM Zone_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC
             ]) { entries.add(makeHEntry(h.Field, h.OldValue, h.NewValue, h.CreatedBy.Name, h.CreatedDate, labels)); }
         } else if (objectType == 'TERRITORY') {
             Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
             for (Territory_Target__History h : [
                 SELECT Field, OldValue, NewValue, CreatedDate, CreatedBy.Name
-                FROM Territory_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC
+                FROM Territory_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC
             ]) { entries.add(makeHEntry(h.Field, h.OldValue, h.NewValue, h.CreatedBy.Name, h.CreatedDate, labels)); }
         } else if (objectType == 'MEMBER') {
             Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volumne_Target__c','Achieved_Volume__c'};
             for (Member_Target__History h : [
                 SELECT Field, OldValue, NewValue, CreatedDate, CreatedBy.Name
-                FROM Member_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC
+                FROM Member_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC
             ]) { entries.add(makeHEntry(h.Field, h.OldValue, h.NewValue, h.CreatedBy.Name, h.CreatedDate, labels)); }
         } else if (objectType == 'ACCOUNT') {
             Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volume_Target__c','Achieved_Volume_In_Tons__c'};
             for (Account_Target__History h : [
                 SELECT Field, OldValue, NewValue, CreatedDate, CreatedBy.Name
-                FROM Account_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC
+                FROM Account_Target__History WHERE ParentId = :recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC
             ]) { entries.add(makeHEntry(h.Field, h.OldValue, h.NewValue, h.CreatedBy.Name, h.CreatedDate, labels)); }
         }
         return entries;
@@ -830,7 +848,7 @@ public with sharing class TargetAnalyticsDashboardController {
             revTF='Revenue_Target__c'; revAF='Revenue_Achievement__c'; volTF='Volumne_Target__c'; volAF='Volumne_Achievement__c';
             Set<String> f = new Set<String>{revTF,revAF,volTF,volAF};
             for (Zone_Target__History h : [SELECT Field,OldValue,NewValue,CreatedDate FROM Zone_Target__History
-                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC]) {
+                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC]) {
                 HistLine hl=new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate; lines.add(hl);
             }
         } else if (objectType == 'TERRITORY') {
@@ -843,7 +861,7 @@ public with sharing class TargetAnalyticsDashboardController {
             revTF='Revenue_Target__c'; revAF='Revenue_Achievement__c'; volTF='Volumne_Target__c'; volAF='Volumne_Achievement__c';
             Set<String> f = new Set<String>{revTF,revAF,volTF,volAF};
             for (Territory_Target__History h : [SELECT Field,OldValue,NewValue,CreatedDate FROM Territory_Target__History
-                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC]) {
+                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC]) {
                 HistLine hl=new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate; lines.add(hl);
             }
         } else if (objectType == 'MEMBER') {
@@ -856,7 +874,7 @@ public with sharing class TargetAnalyticsDashboardController {
             revTF='Revenue_Target__c'; revAF='Achieved_Revenue__c'; volTF='Volumne_Target__c'; volAF='Achieved_Volume__c';
             Set<String> f = new Set<String>{revTF,revAF,volTF,volAF};
             for (Member_Target__History h : [SELECT Field,OldValue,NewValue,CreatedDate FROM Member_Target__History
-                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC]) {
+                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC]) {
                 HistLine hl=new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate; lines.add(hl);
             }
         } else if (objectType == 'ACCOUNT') {
@@ -869,7 +887,7 @@ public with sharing class TargetAnalyticsDashboardController {
             revTF='Revenue_Target__c'; revAF='Achieved_Revenue__c'; volTF='Volume_Target__c'; volAF='Achieved_Volume_In_Tons__c';
             Set<String> f = new Set<String>{revTF,revAF,volTF,volAF};
             for (Account_Target__History h : [SELECT Field,OldValue,NewValue,CreatedDate FROM Account_Target__History
-                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC]) {
+                WHERE ParentId=:recordId AND Field IN :f ORDER BY CreatedDate ASC, Id ASC]) {
                 HistLine hl=new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate; lines.add(hl);
             }
         } else { return new SnapshotResult(); }
@@ -911,6 +929,343 @@ public with sharing class TargetAnalyticsDashboardController {
         try { return Decimal.valueOf(String.valueOf(v)); } catch (Exception e) { return 0; }
     }
 
+    // ─── Cross-period snapshot (field-history-aware, auto-resolves period records) ──
+
+    @AuraEnabled(cacheable=false)
+    public static SnapshotResult getSnapshotAcrossPeriods(
+        String entityId, String objectType,
+        String dateStrA, String dateStrB, String periodType
+    ) {
+        if (String.isBlank(entityId)) throw new AuraHandledException('Entity Id required.');
+        Date dA = Date.valueOf(dateStrA);
+        Date dB = Date.valueOf(dateStrB);
+        String pType = (periodType == 'All' || String.isBlank(periodType)) ? 'Monthly' : periodType;
+        String labelA = derivePeriodLabel(dA, pType);
+        String labelB = derivePeriodLabel(dB, pType);
+        Datetime dtA  = Datetime.newInstance(dA, Time.newInstance(23,59,59,0));
+        Datetime dtB  = Datetime.newInstance(dB, Time.newInstance(23,59,59,0));
+        Set<String> labels2 = new Set<String>{ labelA, labelB };
+
+        SnapshotResult res = new SnapshotResult();
+        res.periodLabel = labelA.equals(labelB) ? labelA : labelA + ' vs ' + labelB;
+
+        if (objectType == 'ZONE') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
+            Map<String,Zone_Target__c> byLabel = new Map<String,Zone_Target__c>();
+            for (Zone_Target__c r : [SELECT Id, Period_Label__c, Revenue_Target__c, Revenue_Achievement__c,
+                    Volumne_Target__c, Volumne_Achievement__c, Zone_C__r.Name
+                    FROM Zone_Target__c WHERE Zone_C__c = :entityId AND Period_Label__c IN :labels2])
+                byLabel.put(r.Period_Label__c, r);
+            Zone_Target__c rA = byLabel.get(labelA), rB = byLabel.get(labelB);
+            res.entityName = rA != null ? nvlName(rA.Zone_C__r != null ? rA.Zone_C__r.Name : null)
+                           : (rB != null ? nvlName(rB.Zone_C__r != null ? rB.Zone_C__r.Name : null) : '');
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('ZONE', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),    rA.Revenue_Target__c,    dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Revenue_Achievement__c'),rA.Revenue_Achievement__c,dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),     rA.Volumne_Target__c,    dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Volumne_Achievement__c'),rA.Volumne_Achievement__c,dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('ZONE', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),    rB.Revenue_Target__c,    dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Revenue_Achievement__c'),rB.Revenue_Achievement__c,dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),     rB.Volumne_Target__c,    dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Volumne_Achievement__c'),rB.Volumne_Achievement__c,dtB); }
+
+        } else if (objectType == 'TERRITORY') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
+            Map<String,Territory_Target__c> byLabel = new Map<String,Territory_Target__c>();
+            for (Territory_Target__c r : [SELECT Id, Period_Label__c, Revenue_Target__c, Revenue_Achievement__c,
+                    Volumne_Target__c, Volumne_Achievement__c, Territory__r.Name
+                    FROM Territory_Target__c WHERE Territory__c = :entityId AND Period_Label__c IN :labels2])
+                byLabel.put(r.Period_Label__c, r);
+            Territory_Target__c rA = byLabel.get(labelA), rB = byLabel.get(labelB);
+            res.entityName = rA != null ? nvlName(rA.Territory__r != null ? rA.Territory__r.Name : null)
+                           : (rB != null ? nvlName(rB.Territory__r != null ? rB.Territory__r.Name : null) : '');
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('TERRITORY', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),    rA.Revenue_Target__c,    dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Revenue_Achievement__c'),rA.Revenue_Achievement__c,dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),     rA.Volumne_Target__c,    dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Volumne_Achievement__c'),rA.Volumne_Achievement__c,dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('TERRITORY', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),    rB.Revenue_Target__c,    dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Revenue_Achievement__c'),rB.Revenue_Achievement__c,dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),     rB.Volumne_Target__c,    dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Volumne_Achievement__c'),rB.Volumne_Achievement__c,dtB); }
+
+        } else if (objectType == 'MEMBER') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volumne_Target__c','Achieved_Volume__c'};
+            Map<String,Member_Target__c> byLabel = new Map<String,Member_Target__c>();
+            for (Member_Target__c r : [SELECT Id, Period_Label__c, Revenue_Target__c, Achieved_Revenue__c,
+                    Volumne_Target__c, Achieved_Volume__c, Team_Member__r.Name
+                    FROM Member_Target__c WHERE Team_Member__c = :entityId AND Period_Label__c IN :labels2])
+                byLabel.put(r.Period_Label__c, r);
+            Member_Target__c rA = byLabel.get(labelA), rB = byLabel.get(labelB);
+            res.entityName = rA != null ? nvlName(rA.Team_Member__r != null ? rA.Team_Member__r.Name : null)
+                           : (rB != null ? nvlName(rB.Team_Member__r != null ? rB.Team_Member__r.Name : null) : '');
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('MEMBER', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),  rA.Revenue_Target__c,  dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Achieved_Revenue__c'),rA.Achieved_Revenue__c,dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),  rA.Volumne_Target__c,  dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Achieved_Volume__c'), rA.Achieved_Volume__c, dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('MEMBER', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),  rB.Revenue_Target__c,  dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Achieved_Revenue__c'),rB.Achieved_Revenue__c,dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),  rB.Volumne_Target__c,  dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Achieved_Volume__c'), rB.Achieved_Volume__c, dtB); }
+
+        } else if (objectType == 'ACCOUNT') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volume_Target__c','Achieved_Volume_In_Tons__c'};
+            Map<String,Account_Target__c> byLabel = new Map<String,Account_Target__c>();
+            for (Account_Target__c r : [SELECT Id, Period_Label__c, Revenue_Target__c, Achieved_Revenue__c,
+                    Volume_Target__c, Achieved_Volume_In_Tons__c, Qualified_Account__r.Name
+                    FROM Account_Target__c WHERE Qualified_Account__c = :entityId AND Period_Label__c IN :labels2])
+                byLabel.put(r.Period_Label__c, r);
+            Account_Target__c rA = byLabel.get(labelA), rB = byLabel.get(labelB);
+            res.entityName = rA != null ? nvlName(rA.Qualified_Account__r != null ? rA.Qualified_Account__r.Name : null)
+                           : (rB != null ? nvlName(rB.Qualified_Account__r != null ? rB.Qualified_Account__r.Name : null) : '');
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('ACCOUNT', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),           rA.Revenue_Target__c,           dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Achieved_Revenue__c'),          rA.Achieved_Revenue__c,          dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volume_Target__c'),             rA.Volume_Target__c,             dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Achieved_Volume_In_Tons__c'),   rA.Achieved_Volume_In_Tons__c,   dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('ACCOUNT', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),           rB.Revenue_Target__c,           dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Achieved_Revenue__c'),          rB.Achieved_Revenue__c,          dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volume_Target__c'),             rB.Volume_Target__c,             dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Achieved_Volume_In_Tons__c'),   rB.Achieved_Volume_In_Tons__c,   dtB); }
+        }
+        return res;
+    }
+
+    private static String nvlName(String s) { return s != null ? s : ''; }
+
+    private static String derivePeriodLabel(Date d, String periodType) {
+        if (periodType == 'Annually') return 'Annual-' + d.year();
+        if (periodType == 'Quarterly') {
+            Integer q = (Integer)Math.ceil((Double)d.month() / 3.0);
+            return 'Q' + q + '-' + d.year();
+        }
+        String[] months = new String[]{'January','February','March','April','May','June',
+            'July','August','September','October','November','December'};
+        return months[d.month() - 1] + '-' + d.year();
+    }
+
+    private static Map<String,List<HistLine>> buildHistByField(String objectType, Id recordId, Set<String> fields) {
+        Map<String,List<HistLine>> result = new Map<String,List<HistLine>>();
+        for (String fld : fields) result.put(fld, new List<HistLine>());
+        if (objectType == 'ZONE') {
+            for (Zone_Target__History h : [SELECT Field, OldValue, NewValue, CreatedDate
+                    FROM Zone_Target__History WHERE ParentId = :recordId AND Field IN :fields ORDER BY CreatedDate ASC, Id ASC]) {
+                HistLine hl = new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate;
+                result.get(h.Field).add(hl); }
+        } else if (objectType == 'TERRITORY') {
+            for (Territory_Target__History h : [SELECT Field, OldValue, NewValue, CreatedDate
+                    FROM Territory_Target__History WHERE ParentId = :recordId AND Field IN :fields ORDER BY CreatedDate ASC, Id ASC]) {
+                HistLine hl = new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate;
+                result.get(h.Field).add(hl); }
+        } else if (objectType == 'MEMBER') {
+            for (Member_Target__History h : [SELECT Field, OldValue, NewValue, CreatedDate
+                    FROM Member_Target__History WHERE ParentId = :recordId AND Field IN :fields ORDER BY CreatedDate ASC, Id ASC]) {
+                HistLine hl = new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate;
+                result.get(h.Field).add(hl); }
+        } else if (objectType == 'ACCOUNT') {
+            for (Account_Target__History h : [SELECT Field, OldValue, NewValue, CreatedDate
+                    FROM Account_Target__History WHERE ParentId = :recordId AND Field IN :fields ORDER BY CreatedDate ASC, Id ASC]) {
+                HistLine hl = new HistLine(); hl.field=h.Field; hl.oldValue=h.OldValue; hl.newValue=h.NewValue; hl.createdDate=h.CreatedDate;
+                result.get(h.Field).add(hl); }
+        }
+        return result;
+    }
+
+    // ─── Entity options for snapshot comparison picker ────────────────────────
+
+    @AuraEnabled(cacheable=true)
+    public static List<FilterOption> getAllEntitiesForSnapshot(String objectType) {
+        AccessScope sc = getScope();
+        List<FilterOption> options = new List<FilterOption>();
+        Map<String,Object> binds = new Map<String,Object>();
+        List<String> wheres = new List<String>();
+
+        if (objectType == 'ZONE') {
+            if (sc.level != 'INDIA' && sc.level != 'ZONE') return options;
+            String q = 'SELECT Id, Name FROM Zone__c';
+            if (sc.level == 'ZONE') { q += ' WHERE Id IN :zIds'; binds.put('zIds', sc.zoneIds); }
+            q += ' ORDER BY Name';
+            for (Zone__c z : (List<Zone__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE))
+                options.add(newOption(z.Id, z.Name));
+
+        } else if (objectType == 'TERRITORY') {
+            if (sc.level == 'NONE' || sc.level == 'MEMBER') return options;
+            if (sc.level == 'ZONE')      { wheres.add('Zone_custom__c IN :zIds');  binds.put('zIds', sc.zoneIds); }
+            if (sc.level == 'TERRITORY') { wheres.add('Id IN :tIds');              binds.put('tIds', sc.territoryIds); }
+            String q = 'SELECT Id, Name FROM Territory__c'
+                + (wheres.isEmpty() ? '' : ' WHERE ' + String.join(wheres, ' AND ')) + ' ORDER BY Name';
+            for (Territory__c t : (List<Territory__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE))
+                options.add(newOption(t.Id, t.Name));
+
+        } else if (objectType == 'MEMBER') {
+            if (sc.level == 'NONE' || sc.level == 'MEMBER') return options;
+            if (sc.level == 'ZONE')      { wheres.add('Territory__r.Zone_custom__c IN :zIds'); binds.put('zIds', sc.zoneIds); }
+            if (sc.level == 'TERRITORY') { wheres.add('Territory__c IN :tIds');                binds.put('tIds', sc.territoryIds); }
+            String q = 'SELECT Id, Name FROM Team_Member__c'
+                + (wheres.isEmpty() ? '' : ' WHERE ' + String.join(wheres, ' AND ')) + ' ORDER BY Name';
+            Set<String> seenMemberNames = new Set<String>();
+            for (Team_Member__c m : (List<Team_Member__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE)) {
+                if (seenMemberNames.contains(m.Name)) continue;
+                seenMemberNames.add(m.Name);
+                options.add(newOption(m.Id, m.Name));
+            }
+
+        } else if (objectType == 'ACCOUNT') {
+            if (sc.level == 'NONE') return options;
+            wheres.add('Qualified_Account__c != null');
+            if (sc.level == 'ZONE')      { wheres.add('Team_Member__r.Territory__r.Zone_custom__c IN :zIds'); binds.put('zIds', sc.zoneIds); }
+            if (sc.level == 'TERRITORY') { wheres.add('Team_Member__r.Territory__c IN :tIds');               binds.put('tIds', sc.territoryIds); }
+            String q = 'SELECT Qualified_Account__c, Qualified_Account__r.Name FROM Account_Target__c WHERE '
+                + String.join(wheres, ' AND ') + ' ORDER BY Qualified_Account__r.Name LIMIT 500';
+            Set<Id> seen = new Set<Id>();
+            for (Account_Target__c r : (List<Account_Target__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE)) {
+                if (r.Qualified_Account__c == null || seen.contains(r.Qualified_Account__c)) continue;
+                seen.add(r.Qualified_Account__c);
+                options.add(newOption(r.Qualified_Account__c,
+                    r.Qualified_Account__r != null ? r.Qualified_Account__r.Name : String.valueOf(r.Qualified_Account__c)));
+            }
+        }
+        return options;
+    }
+
+    // ─── Entity-vs-Entity snapshot comparison ─────────────────────────────────
+
+    @AuraEnabled(cacheable=false)
+    public static SnapshotResult getSnapshotEntityComparison(
+        String entityIdA, String entityIdB, String objectType,
+        String dateStrA, String dateStrB, String periodType
+    ) {
+        if (String.isBlank(entityIdA) || String.isBlank(entityIdB))
+            throw new AuraHandledException('Both entity IDs are required.');
+        Date dA = Date.valueOf(dateStrA);
+        Date dB = Date.valueOf(dateStrB);
+        String pType  = (periodType == 'All' || String.isBlank(periodType)) ? 'Monthly' : periodType;
+        String labelA = derivePeriodLabel(dA, pType);
+        String labelB = derivePeriodLabel(dB, pType);
+        Datetime dtA  = Datetime.newInstance(dA, Time.newInstance(23,59,59,0));
+        Datetime dtB  = Datetime.newInstance(dB, Time.newInstance(23,59,59,0));
+
+        SnapshotResult res = new SnapshotResult();
+        res.periodLabelA = labelA;
+        res.periodLabelB = labelB;
+        res.periodLabel  = labelA.equals(labelB) ? labelA : labelA + ' vs ' + labelB;
+
+        if (objectType == 'ZONE') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
+            List<Zone_Target__c> listA = [SELECT Id, Revenue_Target__c, Revenue_Achievement__c, Volumne_Target__c,
+                Volumne_Achievement__c, Zone_C__r.Name, CreatedDate FROM Zone_Target__c
+                WHERE Zone_C__c = :entityIdA AND Period_Label__c = :labelA LIMIT 1];
+            List<Zone_Target__c> listB = [SELECT Id, Revenue_Target__c, Revenue_Achievement__c, Volumne_Target__c,
+                Volumne_Achievement__c, Zone_C__r.Name, CreatedDate FROM Zone_Target__c
+                WHERE Zone_C__c = :entityIdB AND Period_Label__c = :labelB LIMIT 1];
+            Zone_Target__c rA = listA.isEmpty() ? null : listA[0];
+            Zone_Target__c rB = listB.isEmpty() ? null : listB[0];
+            res.entityNameA = rA != null ? nvlName(rA.Zone_C__r != null ? rA.Zone_C__r.Name : null) : '';
+            res.entityNameB = rB != null ? nvlName(rB.Zone_C__r != null ? rB.Zone_C__r.Name : null) : '';
+            res.recordCreatedDateA = rA != null ? rA.CreatedDate : null;
+            res.recordCreatedDateB = rB != null ? rB.CreatedDate : null;
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('ZONE', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),     rA.Revenue_Target__c,     dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Revenue_Achievement__c'),rA.Revenue_Achievement__c,dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),     rA.Volumne_Target__c,     dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Volumne_Achievement__c'),rA.Volumne_Achievement__c,dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('ZONE', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),     rB.Revenue_Target__c,     dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Revenue_Achievement__c'),rB.Revenue_Achievement__c,dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),     rB.Volumne_Target__c,     dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Volumne_Achievement__c'),rB.Volumne_Achievement__c,dtB); }
+
+        } else if (objectType == 'TERRITORY') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Revenue_Achievement__c','Volumne_Target__c','Volumne_Achievement__c'};
+            List<Territory_Target__c> listA = [SELECT Id, Revenue_Target__c, Revenue_Achievement__c, Volumne_Target__c,
+                Volumne_Achievement__c, Territory__r.Name, CreatedDate FROM Territory_Target__c
+                WHERE Territory__c = :entityIdA AND Period_Label__c = :labelA LIMIT 1];
+            List<Territory_Target__c> listB = [SELECT Id, Revenue_Target__c, Revenue_Achievement__c, Volumne_Target__c,
+                Volumne_Achievement__c, Territory__r.Name, CreatedDate FROM Territory_Target__c
+                WHERE Territory__c = :entityIdB AND Period_Label__c = :labelB LIMIT 1];
+            Territory_Target__c rA = listA.isEmpty() ? null : listA[0];
+            Territory_Target__c rB = listB.isEmpty() ? null : listB[0];
+            res.entityNameA = rA != null ? nvlName(rA.Territory__r != null ? rA.Territory__r.Name : null) : '';
+            res.entityNameB = rB != null ? nvlName(rB.Territory__r != null ? rB.Territory__r.Name : null) : '';
+            res.recordCreatedDateA = rA != null ? rA.CreatedDate : null;
+            res.recordCreatedDateB = rB != null ? rB.CreatedDate : null;
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('TERRITORY', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),     rA.Revenue_Target__c,     dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Revenue_Achievement__c'),rA.Revenue_Achievement__c,dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),     rA.Volumne_Target__c,     dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Volumne_Achievement__c'),rA.Volumne_Achievement__c,dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('TERRITORY', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),     rB.Revenue_Target__c,     dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Revenue_Achievement__c'),rB.Revenue_Achievement__c,dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),     rB.Volumne_Target__c,     dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Volumne_Achievement__c'),rB.Volumne_Achievement__c,dtB); }
+
+        } else if (objectType == 'MEMBER') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volumne_Target__c','Achieved_Volume__c'};
+            List<Member_Target__c> listA = [SELECT Id, Revenue_Target__c, Achieved_Revenue__c, Volumne_Target__c,
+                Achieved_Volume__c, Team_Member__r.Name, CreatedDate FROM Member_Target__c
+                WHERE Team_Member__c = :entityIdA AND Period_Label__c = :labelA LIMIT 1];
+            List<Member_Target__c> listB = [SELECT Id, Revenue_Target__c, Achieved_Revenue__c, Volumne_Target__c,
+                Achieved_Volume__c, Team_Member__r.Name, CreatedDate FROM Member_Target__c
+                WHERE Team_Member__c = :entityIdB AND Period_Label__c = :labelB LIMIT 1];
+            Member_Target__c rA = listA.isEmpty() ? null : listA[0];
+            Member_Target__c rB = listB.isEmpty() ? null : listB[0];
+            res.entityNameA = rA != null ? nvlName(rA.Team_Member__r != null ? rA.Team_Member__r.Name : null) : '';
+            res.entityNameB = rB != null ? nvlName(rB.Team_Member__r != null ? rB.Team_Member__r.Name : null) : '';
+            res.recordCreatedDateA = rA != null ? rA.CreatedDate : null;
+            res.recordCreatedDateB = rB != null ? rB.CreatedDate : null;
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('MEMBER', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),   rA.Revenue_Target__c,   dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Achieved_Revenue__c'), rA.Achieved_Revenue__c, dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volumne_Target__c'),   rA.Volumne_Target__c,   dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Achieved_Volume__c'),  rA.Achieved_Volume__c,  dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('MEMBER', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),   rB.Revenue_Target__c,   dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Achieved_Revenue__c'), rB.Achieved_Revenue__c, dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volumne_Target__c'),   rB.Volumne_Target__c,   dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Achieved_Volume__c'),  rB.Achieved_Volume__c,  dtB); }
+
+        } else if (objectType == 'ACCOUNT') {
+            Set<String> f = new Set<String>{'Revenue_Target__c','Achieved_Revenue__c','Volume_Target__c','Achieved_Volume_In_Tons__c'};
+            List<Account_Target__c> listA = [SELECT Id, Revenue_Target__c, Achieved_Revenue__c, Volume_Target__c,
+                Achieved_Volume_In_Tons__c, Qualified_Account__r.Name, CreatedDate FROM Account_Target__c
+                WHERE Qualified_Account__c = :entityIdA AND Period_Label__c = :labelA LIMIT 1];
+            List<Account_Target__c> listB = [SELECT Id, Revenue_Target__c, Achieved_Revenue__c, Volume_Target__c,
+                Achieved_Volume_In_Tons__c, Qualified_Account__r.Name, CreatedDate FROM Account_Target__c
+                WHERE Qualified_Account__c = :entityIdB AND Period_Label__c = :labelB LIMIT 1];
+            Account_Target__c rA = listA.isEmpty() ? null : listA[0];
+            Account_Target__c rB = listB.isEmpty() ? null : listB[0];
+            res.entityNameA = rA != null ? nvlName(rA.Qualified_Account__r != null ? rA.Qualified_Account__r.Name : null) : '';
+            res.entityNameB = rB != null ? nvlName(rB.Qualified_Account__r != null ? rB.Qualified_Account__r.Name : null) : '';
+            res.recordCreatedDateA = rA != null ? rA.CreatedDate : null;
+            res.recordCreatedDateB = rB != null ? rB.CreatedDate : null;
+            res.recordExistedAtDateA = rA != null; res.recordExistedAtDateB = rB != null;
+            if (rA != null) { Map<String,List<HistLine>> hA = buildHistByField('ACCOUNT', rA.Id, f);
+                res.revenueTargetAtDateA   = valAtDate(hA.get('Revenue_Target__c'),          rA.Revenue_Target__c,          dtA);
+                res.revenueAchievedAtDateA = valAtDate(hA.get('Achieved_Revenue__c'),         rA.Achieved_Revenue__c,         dtA);
+                res.volumeTargetAtDateA    = valAtDate(hA.get('Volume_Target__c'),            rA.Volume_Target__c,            dtA);
+                res.volumeAchievedAtDateA  = valAtDate(hA.get('Achieved_Volume_In_Tons__c'),  rA.Achieved_Volume_In_Tons__c,  dtA); }
+            if (rB != null) { Map<String,List<HistLine>> hB = buildHistByField('ACCOUNT', rB.Id, f);
+                res.revenueTargetAtDateB   = valAtDate(hB.get('Revenue_Target__c'),          rB.Revenue_Target__c,          dtB);
+                res.revenueAchievedAtDateB = valAtDate(hB.get('Achieved_Revenue__c'),         rB.Achieved_Revenue__c,         dtB);
+                res.volumeTargetAtDateB    = valAtDate(hB.get('Volume_Target__c'),            rB.Volume_Target__c,            dtB);
+                res.volumeAchievedAtDateB  = valAtDate(hB.get('Achieved_Volume_In_Tons__c'),  rB.Achieved_Volume_In_Tons__c,  dtB); }
+        }
+        return res;
+    }
+
     @AuraEnabled
     public static List<KpiRow> getAllAccountsForView(
         String level, String parentId, String period, String periodLabel, Boolean allMode
@@ -940,18 +1295,19 @@ public with sharing class TargetAnalyticsDashboardController {
         addMemberScope(sc, wheres, binds);
 
         String q = 'SELECT Id, Qualified_Account__c, Qualified_Account__r.Name, '
-                 + 'Team_Member__r.Name, Period__c, Period_Label__c, '
+                 + 'Team_Member__r.Name, Zone_C__r.Name, Period__c, Period_Label__c, '
                  + 'Revenue_Target__c, Achieved_Revenue__c, '
                  + 'Volume_Target__c, Achieved_Volume_In_Tons__c, '
                  + 'Target_Yield__c, Achieved_Yield__c, Expected_Potential_Revenue__c, '
                  + 'Current_Run_Rate_Revenue__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Revenue__c, Required_Run_Rate_Volume__c '
                  + 'FROM Account_Target__c WHERE ' + String.join(wheres, ' AND ')
-                 + ' ORDER BY Team_Member__r.Name, Qualified_Account__r.Name, Period__c, Period_Label__c';
+                 + ' ORDER BY Zone_C__r.Name, Team_Member__r.Name, Qualified_Account__r.Name, Period__c, Period_Label__c';
 
         List<KpiRow> rows = new List<KpiRow>();
         for (Account_Target__c r : (List<Account_Target__c>) Database.queryWithBinds(q, binds, AccessLevel.SYSTEM_MODE)) {
             KpiRow k = newRow(r.Id, r.Qualified_Account__r != null ? r.Qualified_Account__r.Name : r.Qualified_Account__c, 'ACCOUNT', null);
             k.memberName  = r.Team_Member__r != null ? r.Team_Member__r.Name : '';
+            k.zoneName    = r.Zone_C__r     != null ? r.Zone_C__r.Name      : '';
             k.periodLabel = r.Period_Label__c;
             k.accountId   = r.Qualified_Account__c;
             k.periodType  = r.Period__c;
@@ -1017,7 +1373,8 @@ public with sharing class TargetAnalyticsDashboardController {
 
         String q = 'SELECT Territory__c, Territory__r.Name, Territory__r.Zone_custom__r.Name, '
                  + 'Territory__r.TSM__r.Name, Period_Label__c, Revenue_Target__c, Revenue_Achievement__c, '
-                 + 'Current_Run_Rate_Revenue__c, Required_Run_Rate_Revenue__c '
+                 + 'Current_Run_Rate_Revenue__c, Required_Run_Rate_Revenue__c, '
+                 + 'Volumne_Target__c, Volumne_Achievement__c, Current_Run_Rate_Volume__c, Required_Run_Rate_Volume__c '
                  + 'FROM Territory_Target__c WHERE ' + String.join(wheres, ' AND ')
                  + ' ORDER BY Territory__r.Zone_custom__r.Name, Territory__r.Name';
 
@@ -1036,6 +1393,9 @@ public with sharing class TargetAnalyticsDashboardController {
                 row.budgetTarget  = 0; row.mtdTarget       = 0; row.mtdAchievement  = 0;
                 row.prev1Achievement = 0; row.prev2Achievement = 0; row.prev3Achievement = 0;
                 row.mtdAttainPct  = 0; row.currentRunRate  = 0; row.requiredRunRate  = 0;
+                row.volBudgetTarget = 0; row.volMtdTarget = 0; row.volMtdAchievement = 0;
+                row.volPrev1Achievement = 0; row.volPrev2Achievement = 0; row.volPrev3Achievement = 0;
+                row.volMtdAttainPct = 0; row.volCurrentRunRate = 0; row.volRequiredRunRate = 0;
                 byTerritory.put(tId, row);
                 orderedIds.add(tId);
             }
@@ -1049,12 +1409,21 @@ public with sharing class TargetAnalyticsDashboardController {
                 row.currentRunRate  = r.Current_Run_Rate_Revenue__c  != null ? r.Current_Run_Rate_Revenue__c  : 0;
                 row.requiredRunRate = r.Required_Run_Rate_Revenue__c != null ? r.Required_Run_Rate_Revenue__c : 0;
                 row.mtdAttainPct    = row.mtdTarget > 0 ? (row.mtdAchievement / row.mtdTarget * 100).setScale(1) : 0;
+                row.volBudgetTarget    = r.Volumne_Target__c          != null ? r.Volumne_Target__c          : 0;
+                row.volMtdTarget       = dim > 0 ? (row.volBudgetTarget / dim * dom).setScale(2) : 0;
+                row.volMtdAchievement  = r.Volumne_Achievement__c     != null ? r.Volumne_Achievement__c     : 0;
+                row.volCurrentRunRate  = r.Current_Run_Rate_Volume__c  != null ? r.Current_Run_Rate_Volume__c  : 0;
+                row.volRequiredRunRate = r.Required_Run_Rate_Volume__c != null ? r.Required_Run_Rate_Volume__c : 0;
+                row.volMtdAttainPct    = row.volMtdTarget > 0 ? (row.volMtdAchievement / row.volMtdTarget * 100).setScale(1) : 0;
             } else if (pLabel == prevFull[0]) {
-                row.prev1Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.prev1Achievement    = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.volPrev1Achievement = r.Volumne_Achievement__c != null ? r.Volumne_Achievement__c : 0;
             } else if (pLabel == prevFull[1]) {
-                row.prev2Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.prev2Achievement    = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.volPrev2Achievement = r.Volumne_Achievement__c != null ? r.Volumne_Achievement__c : 0;
             } else if (pLabel == prevFull[2]) {
-                row.prev3Achievement = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.prev3Achievement    = r.Revenue_Achievement__c != null ? r.Revenue_Achievement__c : 0;
+                row.volPrev3Achievement = r.Volumne_Achievement__c != null ? r.Volumne_Achievement__c : 0;
             }
         }
 

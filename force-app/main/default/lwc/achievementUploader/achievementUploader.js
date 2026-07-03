@@ -301,37 +301,7 @@ export default class AchievementUploader extends LightningElement {
     }
 
     isInvalidDatePeriod(dateStr) {
-        if (!dateStr) return false;
-        const str = String(dateStr).trim();
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        // DD/MM/YYYY — must be exactly today
-        const ddmmyyyy = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-        if (ddmmyyyy) {
-            const d = new Date(
-                parseInt(ddmmyyyy[3], 10),
-                parseInt(ddmmyyyy[2], 10) - 1,
-                parseInt(ddmmyyyy[1], 10)
-            );
-            return d.getTime() !== today.getTime();
-        }
-
-        // Quarterly e.g. Q3-2026 or Q3 — must be the current quarter
-        const quarterly = str.match(/^Q([1-4])(?:[- ](\d{4}))?$/i);
-        if (quarterly) {
-            const qNum = parseInt(quarterly[1], 10);
-            const year = quarterly[2] ? parseInt(quarterly[2], 10) : today.getFullYear();
-            const currentQ = Math.floor(today.getMonth() / 3) + 1;
-            return year !== today.getFullYear() || qNum !== currentQ;
-        }
-
-        // Annual e.g. Annual-2026 or 2026 — must be the current year
-        const annual = str.match(/^(?:Annual[- ])?(\d{4})$/i);
-        if (annual) {
-            return parseInt(annual[1], 10) !== today.getFullYear();
-        }
-
+        // Bypassed — allow all dates/periods for data creation
         return false;
     }
 

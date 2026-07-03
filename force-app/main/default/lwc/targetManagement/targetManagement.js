@@ -690,22 +690,10 @@ export default class TargetManagement extends LightningElement {
             this.periodRows = [{ label: 'Annual', revenue: 0, volume: 0 }];
             return;
         }
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonth = now.getMonth();
-        const isFuture = this.selectedYear > currentYear;
         const labels = this.isMonthly ? ALL_MONTHS : ALL_QUARTERS;
 
         this.periodTiles = labels.map(label => {
             let disabled = false;
-            if (!isFuture) {
-                if (this.isMonthly) {
-                    disabled = ALL_MONTHS.indexOf(label) < currentMonth;
-                } else {
-                    const currentQStart = Math.floor(currentMonth / 3) * 3;
-                    disabled = Q_START[label] < currentQStart;
-                }
-            }
             const existingRow = this.periodRows.find(r => r.label === label);
             const selected = !disabled && !!existingRow;
             return {

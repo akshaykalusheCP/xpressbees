@@ -12,6 +12,9 @@ import getAccountsByUserId
 import upsertAccountTargets
     from '@salesforce/apex/accountTemplateController.upsertAccountTargets';
 
+import getExistingAccountTargets
+    from '@salesforce/apex/accountTemplateController.getExistingAccountTargets';
+
 import USER_FIELD
     from '@salesforce/schema/Team_Member__c.User__c';
 
@@ -70,6 +73,8 @@ export default class SetAccountTarget extends LightningElement {
 
 @track showTargetSelection = false;
 @track noTargetMessage = '';
+@track showOverrideConfirm = false;
+@track existingTargetCount = 0;
 
     /* =========================================================
        TEAM MEMBER RECORD
@@ -207,9 +212,39 @@ handlePeriodChange(event) {
 
 handleContinueToTable() {
 
-    this.showTargetSelection = false;
+    const accountIds = this.parsedAccounts.map(acc => acc.Id);
 
+    this.isLoading = true;
+
+    getExistingAccountTargets({
+        accountIds: accountIds,
+        periodLabel: this.selectedPeriodLabel
+    })
+    .then(result => {
+        if (result && result.length > 0) {
+            this.existingTargetCount = result.length;
+            this.showOverrideConfirm = true;
+        } else {
+            this.showTargetSelection = false;
+            this.showTable = true;
+        }
+    })
+    .catch(error => {
+        this.errorMessage = error.body ? error.body.message : error.message;
+    })
+    .finally(() => {
+        this.isLoading = false;
+    });
+}
+
+handleConfirmOverride() {
+    this.showOverrideConfirm = false;
+    this.showTargetSelection = false;
     this.showTable = true;
+}
+
+handleCancelOverride() {
+    this.showOverrideConfirm = false;
 }
 
     /* =========================================================
@@ -700,6 +735,10 @@ handleBackToLanding() {
     this.parsedAccounts = [];
 
     this.noTargetMessage = '';
+
+    this.showOverrideConfirm = false;
+
+    this.existingTargetCount = 0;
 
 }
 

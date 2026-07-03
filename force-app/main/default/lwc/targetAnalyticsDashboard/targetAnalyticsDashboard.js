@@ -8,8 +8,9 @@ import getTerritoryOptions from '@salesforce/apex/TargetAnalyticsDashboardContro
 import getMemberOptions    from '@salesforce/apex/TargetAnalyticsDashboardController.getMemberOptions';
 import refreshAchievements    from '@salesforce/apex/AchievementHierarchyController.refreshAchievements';
 import getAllAccountsForView  from '@salesforce/apex/TargetAnalyticsDashboardController.getAllAccountsForView';
-import getTargetHistory       from '@salesforce/apex/TargetAnalyticsDashboardController.getTargetHistory';
-import getTargetSnapshot      from '@salesforce/apex/TargetAnalyticsDashboardController.getTargetSnapshot';
+import getTargetHistory            from '@salesforce/apex/TargetAnalyticsDashboardController.getTargetHistory';
+import getAllEntitiesForSnapshot     from '@salesforce/apex/TargetAnalyticsDashboardController.getAllEntitiesForSnapshot';
+import getSnapshotEntityComparison  from '@salesforce/apex/TargetAnalyticsDashboardController.getSnapshotEntityComparison';
 import getChartViewData       from '@salesforce/apex/TargetAnalyticsDashboardController.getChartViewData';
 
 const NOUN = { INDIA: 'Zone', ZONE: 'Territory', TERRITORY: 'Team Member', MEMBER: 'Account' };
@@ -66,13 +67,25 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     @track _chartData       = [];
     @track _chartDataLoaded = false;
     @track _chartLoading    = false;
+    @track chartSortField   = null;
+    @track chartSortDir     = null;
+    @track chartPageNum     = 1;
+    @track _chartSubView    = 'table'; // 'table' | 'growth'
 
     // ── Target Snapshot ────────────────────────────────────────────────────────
-    @track selectedSnapshotRecordId = null;
-    @track snapshotDateA            = '';
-    @track snapshotDateB            = '';
-    @track _snapshotData            = null;
-    @track snapshotLoading          = false;
+    @track snapshotCompareType   = 'ZONE';
+    @track snapshotMode          = 'dates';   // 'dates' | 'entities'
+    @track snapshotEntityA       = null;
+    @track snapshotEntityB       = null;
+    @track snapshotEntityOptions = [];
+    @track snapshotEntitySearchA  = '';
+    @track snapshotEntitySearchB  = '';
+    @track snapshotDropdownOpenA  = false;
+    @track snapshotDropdownOpenB  = false;
+    @track snapshotDateA          = '';
+    @track snapshotDateB         = '';
+    @track _snapshotData         = null;
+    @track snapshotLoading       = false;
 
     // ── History Modal ──────────────────────────────────────────────────────────
     @track _historyRecordId   = null;
@@ -503,6 +516,8 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     get acctHdrMemberName()    { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('memberName'); }
     get acctArrowMemberName()  { return this._acctArrow('memberName'); }
+    get acctHdrZoneName()      { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('zoneName'); }
+    get acctArrowZoneName()    { return this._acctArrow('zoneName'); }
     get acctHdrLabel()         { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('label'); }
     get acctArrowLabel()       { return this._acctArrow('label'); }
     get acctHdrPeriodLabel()   { return 'ta-table-th ta-table-th-black ' + this._acctHdrCls('periodLabel'); }
@@ -532,7 +547,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
         if (!this.acctSortField) return this._allAccounts;
         const f = this.acctSortField;
         const dir = this.acctSortDir === 'asc' ? 1 : -1;
-        const isText = f === 'memberName' || f === 'label' || f === 'periodLabel';
+        const isText = f === 'memberName' || f === 'label' || f === 'periodLabel' || f === 'zoneName';
         return [...this._allAccounts].sort((a, b) => {
             const av = a[f], bv = b[f];
             if (av == null && bv == null) return 0;
@@ -622,6 +637,28 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     get isTargetsActive()  { return this._activeTab === 'targets'; }
     get isAccountsActive() { return this._activeTab === 'accounts'; }
     get isSnapshotActive() { return this._activeTab === 'snapshot'; }
+
+    get snapshotToggleCls() {
+        return this.isSnapshotActive
+            ? 'snapshot-toggle-btn snapshot-toggle-btn_active'
+            : 'snapshot-toggle-btn';
+    }
+
+    async handleSnapshotToggle() {
+        if (this.isSnapshotActive) {
+            this._activeTab = 'targets';
+        } else {
+            this._activeTab = 'snapshot';
+            if (this.snapshotEntityOptions.length === 0) {
+                try {
+                    const opts = await getAllEntitiesForSnapshot({ objectType: this.snapshotCompareType });
+                    this.snapshotEntityOptions = (opts || []).map(o => ({ label: o.label, value: o.id }));
+                } catch (e) {
+                    this.error = this._msg(e);
+                }
+            }
+        }
+    }
     get isChartActive()    { return this._activeTab === 'chart'; }
     get targetsTabCls()    { return this._activeTab === 'targets'  ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
     get accountsTabCls()   { return this._activeTab === 'accounts' ? 'ta-view-tab ta-view-tab-active' : 'ta-view-tab'; }
@@ -634,30 +671,366 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     get chartLoading() { return this._chartLoading; }
 
+    get isChartTableView()   { return this._chartSubView === 'table'; }
+    get isChartGrowthView()  { return this._chartSubView === 'growth'; }
+    get chartTableViewCls()  { return 'chart-subtab' + (this._chartSubView === 'table'  ? ' chart-subtab-active' : ''); }
+    get chartGrowthViewCls() { return 'chart-subtab' + (this._chartSubView === 'growth' ? ' chart-subtab-active' : ''); }
+
+    handleShowChartTable()  { this._chartSubView = 'table'; }
+    handleShowChartGrowth() { this._chartSubView = 'growth'; }
+
+    _barH(val, maxVal) {
+        if (!maxVal) return 0;
+        return Math.round(Math.max(val || 0, 0) / maxVal * 180);
+    }
+
+    _fmtShort(val) {
+        const n = parseFloat(val) || 0;
+        if (n === 0) return '0';
+        if (n >= 10000) return Math.round(n / 1000) + 'K';
+        if (n >= 1000)  return (n / 1000).toFixed(1) + 'K';
+        if (n >= 100)   return Math.round(n).toString();
+        return n.toFixed(1);
+    }
+
+    _growthBadge(cur, prev1) {
+        const p1 = prev1 || 0;
+        if (p1 === 0) return { display: '—', cls: 'gchart-growth-badge gchart-growth-neutral' };
+        const pct = parseFloat(((cur - p1) / Math.abs(p1) * 100).toFixed(1));
+        return {
+            display: pct >= 0 ? '▲ +' + pct + '%' : '▼ ' + pct + '%',
+            cls: 'gchart-growth-badge ' + (pct >= 0 ? 'gchart-growth-pos' : 'gchart-growth-neg')
+        };
+    }
+
+    _buildYAxis(maxVal) {
+        return [
+            { key: '100', style: 'bottom:180px', label: this._fmtShort(maxVal) },
+            { key: '75',  style: 'bottom:135px', label: this._fmtShort(maxVal * 0.75) },
+            { key: '50',  style: 'bottom:90px',  label: this._fmtShort(maxVal * 0.5) },
+            { key: '25',  style: 'bottom:45px',  label: this._fmtShort(maxVal * 0.25) },
+            { key: '0',   style: 'bottom:0px',   label: '0' }
+        ];
+    }
+
+    get chartYLines() {
+        // bars start at top:24px inside the 204px wrap; 180px tall; gridlines at 75%/50%/25%
+        return [
+            { key: '75', style: 'top:69px'  },
+            { key: '50', style: 'top:114px' },
+            { key: '25', style: 'top:159px' }
+        ];
+    }
+
+    get chartRevMaxVal() {
+        if (!this._chartData || !this._chartData.length) return 1;
+        return this._chartData.reduce((acc, r) => Math.max(acc, r.mtdAchievement || 0, r.prev1Achievement || 0, r.prev2Achievement || 0, r.prev3Achievement || 0), 1);
+    }
+
+    get chartVolMaxVal() {
+        if (!this._chartData || !this._chartData.length) return 1;
+        return this._chartData.reduce((acc, r) => Math.max(acc, r.volMtdAchievement || 0, r.volPrev1Achievement || 0, r.volPrev2Achievement || 0, r.volPrev3Achievement || 0), 1);
+    }
+
+    get chartRevYAxis() { return this._buildYAxis(this.chartRevMaxVal); }
+    get chartVolYAxis() { return this._buildYAxis(this.chartVolMaxVal); }
+
+    get growthLegend() {
+        return [
+            { key: 'prev3', label: this.chartPrev3Label || 'Month -3', cls: 'glegend-swatch glegend-prev3' },
+            { key: 'prev2', label: this.chartPrev2Label || 'Month -2', cls: 'glegend-swatch glegend-prev2' },
+            { key: 'prev1', label: this.chartPrev1Label || 'Month -1', cls: 'glegend-swatch glegend-prev1' },
+            { key: 'cur',   label: (this.chartCurrentMonthLabel || 'Current') + ' (MTD)', cls: 'glegend-swatch glegend-cur' }
+        ];
+    }
+
+    get chartGrowthRevGroups() {
+        if (!this._chartData || !this._chartData.length) return [];
+        const d = this.chartSortedData;
+        const maxVal = this.chartRevMaxVal;
+        return d.map(r => {
+            const g = this._growthBadge(r.mtdAchievement, r.prev1Achievement);
+            return {
+                key:          (r.territory || '') + (r.zone || ''),
+                tsm:          r.tsm || r.territory || '',
+                zone:         r.zone || '',
+                territory:    r.territory || '',
+                growthDisplay: g.display,
+                growthCls:     g.cls,
+                bars: [
+                    { key: 'p3',  cls: 'gbar gbar-prev3', style: 'height:' + this._barH(r.prev3Achievement, maxVal) + 'px', title: (this.chartPrev3Label || '') + ': ' + this._fmt(r.prev3Achievement), val: this._fmtShort(r.prev3Achievement) },
+                    { key: 'p2',  cls: 'gbar gbar-prev2', style: 'height:' + this._barH(r.prev2Achievement, maxVal) + 'px', title: (this.chartPrev2Label || '') + ': ' + this._fmt(r.prev2Achievement), val: this._fmtShort(r.prev2Achievement) },
+                    { key: 'p1',  cls: 'gbar gbar-prev1', style: 'height:' + this._barH(r.prev1Achievement, maxVal) + 'px', title: (this.chartPrev1Label || '') + ': ' + this._fmt(r.prev1Achievement), val: this._fmtShort(r.prev1Achievement) },
+                    { key: 'cur', cls: 'gbar gbar-cur',   style: 'height:' + this._barH(r.mtdAchievement, maxVal)   + 'px', title: (this.chartCurrentMonthLabel || '') + ': ' + this._fmt(r.mtdAchievement), val: this._fmtShort(r.mtdAchievement) }
+                ]
+            };
+        });
+    }
+
+    get chartGrowthVolGroups() {
+        if (!this._chartData || !this._chartData.length) return [];
+        const d = this.chartSortedData;
+        const maxVal = this.chartVolMaxVal;
+        return d.map(r => {
+            const g = this._growthBadge(r.volMtdAchievement, r.volPrev1Achievement);
+            return {
+                key:          (r.territory || '') + (r.zone || ''),
+                tsm:          r.tsm || r.territory || '',
+                zone:         r.zone || '',
+                territory:    r.territory || '',
+                growthDisplay: g.display,
+                growthCls:     g.cls,
+                bars: [
+                    { key: 'p3',  cls: 'gbar gbar-prev3', style: 'height:' + this._barH(r.volPrev3Achievement, maxVal) + 'px', title: (this.chartPrev3Label || '') + ': ' + this._fmt(r.volPrev3Achievement), val: this._fmtShort(r.volPrev3Achievement) },
+                    { key: 'p2',  cls: 'gbar gbar-prev2', style: 'height:' + this._barH(r.volPrev2Achievement, maxVal) + 'px', title: (this.chartPrev2Label || '') + ': ' + this._fmt(r.volPrev2Achievement), val: this._fmtShort(r.volPrev2Achievement) },
+                    { key: 'p1',  cls: 'gbar gbar-prev1', style: 'height:' + this._barH(r.volPrev1Achievement, maxVal) + 'px', title: (this.chartPrev1Label || '') + ': ' + this._fmt(r.volPrev1Achievement), val: this._fmtShort(r.volPrev1Achievement) },
+                    { key: 'cur', cls: 'gbar gbar-cur',   style: 'height:' + this._barH(r.volMtdAchievement, maxVal)   + 'px', title: (this.chartCurrentMonthLabel || '') + ': ' + this._fmt(r.volMtdAchievement), val: this._fmtShort(r.volMtdAchievement) }
+                ]
+            };
+        });
+    }
+
+    handleDownloadChartExcel() {
+        if (!this._chartData || this._chartData.length === 0) return;
+        const d = this._chartData;
+        const first = d[0] || {};
+        const p1 = first.prev1Label || 'Prev1';
+        const p2 = first.prev2Label || 'Prev2';
+        const p3 = first.prev3Label || 'Prev3';
+        const cur = first.currentMonthLabel || 'Current';
+
+        const revHeaders = ['TSM', 'Zone', 'Territory',
+            `Budget Target (Lacs)`, `MTD Target (Lacs)`, `MTD Achievement - ${cur}`,
+            `Prev MTD - ${p3}`, `Prev MTD - ${p2}`, `Prev MTD - ${p1}`,
+            `Growth % w.r.t. ${p1}`, 'MTD Attainment %', 'Current Runrate (Lacs)', 'Required Runrate (Lacs)'];
+
+        const volHeaders = ['TSM', 'Zone', 'Territory',
+            `Budget Target (Tons)`, `MTD Target (Tons)`, `MTD Achievement - ${cur}`,
+            `Prev MTD - ${p3}`, `Prev MTD - ${p2}`, `Prev MTD - ${p1}`,
+            `Growth % w.r.t. ${p1}`, 'MTD Attainment %', 'Current Runrate (Tons)', 'Required Runrate (Tons)'];
+
+        const revRows = d.map(r => {
+            const revP1 = r.prev1Achievement || 0;
+            const revGrowth = revP1 !== 0 ? parseFloat(((r.mtdAchievement || 0) - revP1) / Math.abs(revP1) * 100).toFixed(1) + '%' : '—';
+            return [
+                r.tsm || '', r.zone || '', r.territory || '',
+                r.budgetTarget || 0, r.mtdTarget || 0, r.mtdAchievement || 0,
+                r.prev3Achievement || 0, r.prev2Achievement || 0, r.prev1Achievement || 0,
+                revGrowth, r.mtdAttainPct || 0, r.currentRunRate || 0, r.requiredRunRate || 0
+            ];
+        });
+        const revTotals = this.chartTotals;
+        if (revTotals) {
+            revRows.push(['', '', 'Grand Total',
+                revTotals.budgetTarget, revTotals.mtdTarget, revTotals.mtdAchieve,
+                revTotals.prev3, revTotals.prev2, revTotals.prev1,
+                revTotals.growthDisplay, revTotals.mtdAttain + '%', revTotals.currentRR, revTotals.requiredRR]);
+        }
+
+        const volRows = d.map(r => {
+            const volP1 = r.volPrev1Achievement || 0;
+            const volGrowth = volP1 !== 0 ? parseFloat(((r.volMtdAchievement || 0) - volP1) / Math.abs(volP1) * 100).toFixed(1) + '%' : '—';
+            return [
+                r.tsm || '', r.zone || '', r.territory || '',
+                r.volBudgetTarget || 0, r.volMtdTarget || 0, r.volMtdAchievement || 0,
+                r.volPrev3Achievement || 0, r.volPrev2Achievement || 0, r.volPrev1Achievement || 0,
+                volGrowth, r.volMtdAttainPct || 0, r.volCurrentRunRate || 0, r.volRequiredRunRate || 0
+            ];
+        });
+        const volTotals = this.chartVolTotals;
+        if (volTotals) {
+            volRows.push(['', '', 'Grand Total',
+                volTotals.budgetTarget, volTotals.mtdTarget, volTotals.mtdAchieve,
+                volTotals.prev3, volTotals.prev2, volTotals.prev1,
+                volTotals.growthDisplay, volTotals.mtdAttain + '%', volTotals.currentRR, volTotals.requiredRR]);
+        }
+
+        const allRows = [
+            ['Revenue (In Lakhs)'],
+            revHeaders,
+            ...revRows,
+            [],
+            ['Volume (In Tons)'],
+            volHeaders,
+            ...volRows
+        ];
+
+        const esc = v => {
+            const s = String(v == null ? '' : v);
+            return s.includes(',') || s.includes('"') || s.includes('\n')
+                ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        const csv = '﻿' + allRows.map(row => row.map(esc).join(',')).join('\r\n');
+        const link = document.createElement('a');
+        link.setAttribute('href', 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv));
+        link.setAttribute('download', `Target_vs_Achievement_${cur}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
     get _chartFirstRow() { return this._chartData && this._chartData.length > 0 ? this._chartData[0] : null; }
     get chartCurrentMonthLabel() { return this._chartFirstRow ? this._chartFirstRow.currentMonthLabel : ''; }
     get chartPrev1Label()        { return this._chartFirstRow ? this._chartFirstRow.prev1Label : ''; }
     get chartPrev2Label()        { return this._chartFirstRow ? this._chartFirstRow.prev2Label : ''; }
     get chartPrev3Label()        { return this._chartFirstRow ? this._chartFirstRow.prev3Label : ''; }
 
+    _chartArrow(field) {
+        if (this.chartSortField !== field) return '';
+        return this.chartSortDir === 'asc' ? '▲' : '▼';
+    }
+    _chartHdrCls(field, extra) {
+        return (extra ? extra + ' ' : '') + 'th-sort' + (this.chartSortField === field ? ' th-sorted' : '');
+    }
+
+    get chartHdrTsm()       { return 'ta-table-th ' + this._chartHdrCls('tsm'); }
+    get chartHdrZone()      { return 'ta-table-th ' + this._chartHdrCls('zone'); }
+    get chartHdrTerr()      { return 'ta-table-th ' + this._chartHdrCls('territory'); }
+    get chartHdrBudget()    { return 'ta-table-th col-rev ' + this._chartHdrCls('budgetTarget'); }
+    get chartHdrMtdT()      { return 'ta-table-th col-rev ' + this._chartHdrCls('mtdTarget'); }
+    get chartHdrMtdA()      { return 'th-group col-rev chart-th-cur ' + this._chartHdrCls('mtdAchievement'); }
+    get chartHdrPrev1()     { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('prev1Achievement'); }
+    get chartHdrPrev2()     { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('prev2Achievement'); }
+    get chartHdrPrev3()     { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('prev3Achievement'); }
+    get chartHdrAttain()    { return 'ta-table-th col-rr ' + this._chartHdrCls('mtdAttainPct'); }
+    get chartHdrCurRR()     { return 'ta-table-th col-rr ' + this._chartHdrCls('currentRunRate'); }
+    get chartHdrReqRR()     { return 'ta-table-th col-rr ' + this._chartHdrCls('requiredRunRate'); }
+
+    get chartArrowTsm()     { return this._chartArrow('tsm'); }
+    get chartArrowZone()    { return this._chartArrow('zone'); }
+    get chartArrowTerr()    { return this._chartArrow('territory'); }
+    get chartArrowBudget()  { return this._chartArrow('budgetTarget'); }
+    get chartArrowMtdT()    { return this._chartArrow('mtdTarget'); }
+    get chartArrowMtdA()    { return this._chartArrow('mtdAchievement'); }
+    get chartArrowPrev1()   { return this._chartArrow('prev1Achievement'); }
+    get chartArrowPrev2()   { return this._chartArrow('prev2Achievement'); }
+    get chartArrowPrev3()   { return this._chartArrow('prev3Achievement'); }
+    get chartArrowAttain()  { return this._chartArrow('mtdAttainPct'); }
+    get chartArrowCurRR()   { return this._chartArrow('currentRunRate'); }
+    get chartArrowReqRR()   { return this._chartArrow('requiredRunRate'); }
+
+    get chartHdrRevGrowth()   { return 'ta-table-th col-rr ' + this._chartHdrCls('revGrowthPct'); }
+    get chartArrowRevGrowth() { return this._chartArrow('revGrowthPct'); }
+    get chartGrowthColLabel() {
+        return this.chartPrev1Label ? 'Growth % w.r.t. ' + this.chartPrev1Label : 'Growth %';
+    }
+
+    get chartSortedData() {
+        if (!this._chartData) return [];
+        if (!this.chartSortField) return this._chartData;
+        const f = this.chartSortField;
+        const dir = this.chartSortDir === 'asc' ? 1 : -1;
+        const isText = ['tsm', 'zone', 'territory'].includes(f);
+
+        const getVal = (row) => {
+            if (f === 'revGrowthPct') {
+                const p1 = row.prev1Achievement || 0;
+                return p1 !== 0 ? ((row.mtdAchievement || 0) - p1) / Math.abs(p1) * 100 : null;
+            }
+            if (f === 'volGrowthPct') {
+                const p1 = row.volPrev1Achievement || 0;
+                return p1 !== 0 ? ((row.volMtdAchievement || 0) - p1) / Math.abs(p1) * 100 : null;
+            }
+            return row[f];
+        };
+
+        return [...this._chartData].sort((a, b) => {
+            const av = getVal(a), bv = getVal(b);
+            if (av == null && bv == null) return 0;
+            if (av == null) return 1;
+            if (bv == null) return -1;
+            return isText
+                ? dir * String(av).localeCompare(String(bv))
+                : dir * (Number(av) - Number(bv));
+        });
+    }
+
+    get chartTotalRows()  { return this._chartData ? this._chartData.length : 0; }
+    get chartTotalPages() { return Math.max(1, Math.ceil(this.chartTotalRows / 6)); }
+    get chartShowPager()  { return this.chartTotalRows > 6; }
+    get chartIsFirstPage(){ return this.chartPageNum <= 1; }
+    get chartIsLastPage() { return this.chartPageNum >= this.chartTotalPages; }
+    get chartPageInfo() {
+        const start = (this.chartPageNum - 1) * 6 + 1;
+        const end   = Math.min(this.chartPageNum * 6, this.chartTotalRows);
+        return `Showing ${start}–${end} of ${this.chartTotalRows} · Page ${this.chartPageNum} of ${this.chartTotalPages}`;
+    }
+
     get chartRows() {
         if (!this._chartData || this._chartData.length === 0) return [];
-        return this._chartData.map(r => ({
-            key:        r.territory + r.zone,
-            tsm:        r.tsm        || '',
-            zone:       r.zone       || '',
-            territory:  r.territory  || '',
-            budgetTarget: this._fmt(r.budgetTarget),
-            mtdTarget:    this._fmt(r.mtdTarget),
-            mtdAchieve:   this._fmt(r.mtdAchievement),
-            prev1:        this._fmt(r.prev1Achievement),
-            prev2:        this._fmt(r.prev2Achievement),
-            prev3:        this._fmt(r.prev3Achievement),
-            mtdAttain:    r.mtdAttainPct,
-            mtdAttainBadge: 'attain-badge ' + this._cls(r.mtdAttainPct || 0),
-            currentRR:  this._fmt(r.currentRunRate),
-            requiredRR: this._fmt(r.requiredRunRate)
-        }));
+        const start = (this.chartPageNum - 1) * 6;
+        const page  = this.chartSortedData.slice(start, start + 6);
+
+        const rows = page.map(r => {
+            const revP1 = r.prev1Achievement || 0;
+            const revGrowthRaw = revP1 !== 0 ? ((r.mtdAchievement || 0) - revP1) / Math.abs(revP1) * 100 : null;
+            const revGrowthPct = revGrowthRaw != null ? parseFloat(revGrowthRaw.toFixed(1)) : null;
+            const revGrowthDisplay = revGrowthPct != null ? (revGrowthPct >= 0 ? '+' : '') + revGrowthPct + '%' : '—';
+            const revGrowthBadge  = revGrowthPct != null ? 'growth-badge ' + (revGrowthPct >= 0 ? 'growth-pos' : 'growth-neg') : 'growth-badge growth-neutral';
+
+            const volP1 = r.volPrev1Achievement || 0;
+            const volGrowthRaw = volP1 !== 0 ? ((r.volMtdAchievement || 0) - volP1) / Math.abs(volP1) * 100 : null;
+            const volGrowthPct = volGrowthRaw != null ? parseFloat(volGrowthRaw.toFixed(1)) : null;
+            const volGrowthDisplay = volGrowthPct != null ? (volGrowthPct >= 0 ? '+' : '') + volGrowthPct + '%' : '—';
+            const volGrowthBadge  = volGrowthPct != null ? 'growth-badge ' + (volGrowthPct >= 0 ? 'growth-pos' : 'growth-neg') : 'growth-badge growth-neutral';
+
+            return {
+                key:            r.territory + r.zone,
+                tsm:            r.tsm        || '',
+                zone:           r.zone       || '',
+                territory:      r.territory  || '',
+                budgetTarget:   this._fmt(r.budgetTarget),
+                mtdTarget:      this._fmt(r.mtdTarget),
+                mtdAchieve:     this._fmt(r.mtdAchievement),
+                prev1:          this._fmt(r.prev1Achievement),
+                prev2:          this._fmt(r.prev2Achievement),
+                prev3:          this._fmt(r.prev3Achievement),
+                revGrowthPct,
+                revGrowthDisplay,
+                revGrowthBadge,
+                mtdAttain:      r.mtdAttainPct,
+                mtdAttainBadge: 'attain-badge ' + this._cls(r.mtdAttainPct || 0),
+                currentRR:      this._fmt(r.currentRunRate),
+                requiredRR:     this._fmt(r.requiredRunRate),
+                volBudgetTarget: this._fmt(r.volBudgetTarget),
+                volMtdTarget:    this._fmt(r.volMtdTarget),
+                volMtdAchieve:   this._fmt(r.volMtdAchievement),
+                volPrev1:        this._fmt(r.volPrev1Achievement),
+                volPrev2:        this._fmt(r.volPrev2Achievement),
+                volPrev3:        this._fmt(r.volPrev3Achievement),
+                volGrowthPct,
+                volGrowthDisplay,
+                volGrowthBadge,
+                volMtdAttain:    r.volMtdAttainPct,
+                volMtdAttainBadge: 'attain-badge ' + this._cls(r.volMtdAttainPct || 0),
+                volCurrentRR:    this._fmt(r.volCurrentRunRate),
+                volRequiredRR:   this._fmt(r.volRequiredRunRate),
+                showZone:    false,
+                zoneRowspan: 1,
+                zoneGroupBorder: false,
+                rowCls: ''
+            };
+        });
+
+        // Compute zone rowspan grouping within this page
+        let i = 0;
+        while (i < rows.length) {
+            const zone = rows[i].zone;
+            let span = 1;
+            while (i + span < rows.length && rows[i + span].zone === zone) span++;
+            rows[i].showZone = true;
+            rows[i].zoneRowspan = span;
+            rows[i].zoneGroupBorder = i > 0;
+            rows[i].rowCls = i > 0 ? 'zone-group-border' : '';
+            for (let j = 1; j < span; j++) {
+                rows[i + j].showZone = false;
+                rows[i + j].zoneGroupBorder = false;
+                rows[i + j].rowCls = '';
+            }
+            i += span;
+        }
+
+        return rows;
     }
 
     get chartTotals() {
@@ -674,6 +1047,10 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             rrr    += r.requiredRunRate || 0;
         });
         const pct = mtdT > 0 ? parseFloat((mtdA / mtdT * 100).toFixed(1)) : 0;
+        const growthRaw = p1 !== 0 ? (mtdA - p1) / Math.abs(p1) * 100 : null;
+        const growthPct = growthRaw != null ? parseFloat(growthRaw.toFixed(1)) : null;
+        const growthDisplay = growthPct != null ? (growthPct >= 0 ? '+' : '') + growthPct + '%' : '—';
+        const growthBadge   = growthPct != null ? 'growth-badge ' + (growthPct >= 0 ? 'growth-pos' : 'growth-neg') : 'growth-badge growth-neutral';
         return {
             budgetTarget: this._fmt(budget),
             mtdTarget:    this._fmt(mtdT),
@@ -681,12 +1058,71 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             prev1:        this._fmt(p1),
             prev2:        this._fmt(p2),
             prev3:        this._fmt(p3),
+            growthDisplay,
+            growthBadge,
             mtdAttain:    pct,
             mtdAttainBadge: 'attain-badge ' + this._cls(pct),
             currentRR:    this._fmt(crr),
             requiredRR:   this._fmt(rrr)
         };
     }
+
+    get chartVolTotals() {
+        if (!this._chartData || this._chartData.length === 0) return null;
+        let budget = 0, mtdT = 0, mtdA = 0, p1 = 0, p2 = 0, p3 = 0, crr = 0, rrr = 0;
+        this._chartData.forEach(r => {
+            budget += r.volBudgetTarget    || 0;
+            mtdT   += r.volMtdTarget       || 0;
+            mtdA   += r.volMtdAchievement  || 0;
+            p1     += r.volPrev1Achievement || 0;
+            p2     += r.volPrev2Achievement || 0;
+            p3     += r.volPrev3Achievement || 0;
+            crr    += r.volCurrentRunRate  || 0;
+            rrr    += r.volRequiredRunRate || 0;
+        });
+        const pct = mtdT > 0 ? parseFloat((mtdA / mtdT * 100).toFixed(1)) : 0;
+        const growthRaw = p1 !== 0 ? (mtdA - p1) / Math.abs(p1) * 100 : null;
+        const growthPct = growthRaw != null ? parseFloat(growthRaw.toFixed(1)) : null;
+        const growthDisplay = growthPct != null ? (growthPct >= 0 ? '+' : '') + growthPct + '%' : '—';
+        const growthBadge   = growthPct != null ? 'growth-badge ' + (growthPct >= 0 ? 'growth-pos' : 'growth-neg') : 'growth-badge growth-neutral';
+        return {
+            budgetTarget: this._fmt(budget),
+            mtdTarget:    this._fmt(mtdT),
+            mtdAchieve:   this._fmt(mtdA),
+            prev1:        this._fmt(p1),
+            prev2:        this._fmt(p2),
+            prev3:        this._fmt(p3),
+            growthDisplay,
+            growthBadge,
+            mtdAttain:    pct,
+            mtdAttainBadge: 'attain-badge ' + this._cls(pct),
+            currentRR:    this._fmt(crr),
+            requiredRR:   this._fmt(rrr)
+        };
+    }
+
+    get chartHdrVolBudget()  { return 'ta-table-th col-vol ' + this._chartHdrCls('volBudgetTarget'); }
+    get chartHdrVolMtdT()    { return 'ta-table-th col-vol ' + this._chartHdrCls('volMtdTarget'); }
+    get chartHdrVolMtdA()    { return 'th-group col-vol chart-th-cur-vol ' + this._chartHdrCls('volMtdAchievement'); }
+    get chartHdrVolPrev1()   { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('volPrev1Achievement'); }
+    get chartHdrVolPrev2()   { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('volPrev2Achievement'); }
+    get chartHdrVolPrev3()   { return 'ta-table-th chart-th-prev ' + this._chartHdrCls('volPrev3Achievement'); }
+    get chartHdrVolAttain()  { return 'ta-table-th col-vol ' + this._chartHdrCls('volMtdAttainPct'); }
+    get chartHdrVolCurRR()   { return 'ta-table-th col-vol ' + this._chartHdrCls('volCurrentRunRate'); }
+    get chartHdrVolReqRR()   { return 'ta-table-th col-vol ' + this._chartHdrCls('volRequiredRunRate'); }
+
+    get chartArrowVolBudget()  { return this._chartArrow('volBudgetTarget'); }
+    get chartArrowVolMtdT()    { return this._chartArrow('volMtdTarget'); }
+    get chartArrowVolMtdA()    { return this._chartArrow('volMtdAchievement'); }
+    get chartArrowVolPrev1()   { return this._chartArrow('volPrev1Achievement'); }
+    get chartArrowVolPrev2()   { return this._chartArrow('volPrev2Achievement'); }
+    get chartArrowVolPrev3()   { return this._chartArrow('volPrev3Achievement'); }
+    get chartArrowVolAttain()  { return this._chartArrow('volMtdAttainPct'); }
+    get chartArrowVolCurRR()   { return this._chartArrow('volCurrentRunRate'); }
+    get chartArrowVolReqRR()   { return this._chartArrow('volRequiredRunRate'); }
+
+    get chartHdrVolGrowth()    { return 'ta-table-th col-vol ' + this._chartHdrCls('volGrowthPct'); }
+    get chartArrowVolGrowth()  { return this._chartArrow('volGrowthPct'); }
 
     get allAccountTableRows() {
         return this.acctSortedRows.map(r => {
@@ -698,6 +1134,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
                 accountId:     r.accountId || '',
                 label:         r.label,
                 memberName:    r.memberName  || '',
+                zoneName:      r.zoneName    || '',
                 periodLabel:   r.periodLabel || '',
                 periodType:    r.periodType  || '',
                 revTarget:     this._fmt(r.revenueTarget),
@@ -738,11 +1175,27 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     _loadChartData() {
         this._chartLoading    = true;
         this._chartDataLoaded = true;
+        this.chartPageNum     = 1;
         getChartViewData()
             .then(data  => { this._chartData = data || []; })
             .catch(()   => { this._chartData = []; })
             .finally(() => { this._chartLoading = false; });
     }
+
+    handleChartSort(e) {
+        const field = e.currentTarget.dataset.field;
+        const type  = e.currentTarget.dataset.type;
+        if (this.chartSortField === field) {
+            this.chartSortDir = this.chartSortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+            this.chartSortField = field;
+            this.chartSortDir   = type === 'text' ? 'asc' : 'desc';
+        }
+        this.chartPageNum = 1;
+    }
+
+    handleChartPrevPage() { if (this.chartPageNum > 1) this.chartPageNum--; }
+    handleChartNextPage() { if (this.chartPageNum < this.chartTotalPages) this.chartPageNum++; }
 
     async handleShowAccounts() {
         this._activeTab    = 'accounts';
@@ -887,21 +1340,120 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     get showHistoryBtn() { return !!this.rowObjectType; }
 
-    get showRecordPicker() { return this.pagedRows.length > 1; }
+    // ── Snapshot comparison type pills ────────────────────────────────────────
 
-    get snapshotRecordPickerLabel() {
-        const map = { INDIA: 'Select Zone', ZONE: 'Select Territory', TERRITORY: 'Select Team Member', MEMBER: 'Select Account' };
-        return map[this.viewLevel] || 'Select Record';
+    get snapshotTypeOptions() {
+        return [
+            { label: 'Zone',        value: 'ZONE' },
+            { label: 'Territory',   value: 'TERRITORY' },
+            { label: 'Team Member', value: 'MEMBER' },
+            { label: 'Account',     value: 'ACCOUNT' }
+        ];
     }
 
-    get snapshotRecordOptions() {
-        return this.pagedRows.map(r => ({ label: r.label, value: r.id }));
+    get snapshotTypePills() {
+        return this.snapshotTypeOptions.map(o => ({
+            ...o,
+            cls: o.value === this.snapshotCompareType
+                ? 'snap-type-pill snap-type-pill_active'
+                : 'snap-type-pill'
+        }));
     }
 
-    get _effectiveSnapshotRecordId() {
-        if (this.selectedSnapshotRecordId) return this.selectedSnapshotRecordId;
-        return this.pagedRows.length === 1 ? this.pagedRows[0].id : null;
+    get snapshotEntityLabel() {
+        const m = { ZONE: 'Zone', TERRITORY: 'Territory', MEMBER: 'Team Member', ACCOUNT: 'Account' };
+        return m[this.snapshotCompareType] || 'Entity';
     }
+
+    get snapshotEntityLabelPlural() {
+        const m = { ZONE: 'Zones', TERRITORY: 'Territories', MEMBER: 'Team Members', ACCOUNT: 'Accounts' };
+        return m[this.snapshotCompareType] || 'Entities';
+    }
+
+    get snapshotEntityLabelA() { return this.snapshotEntityLabel + ' A'; }
+    get snapshotEntityLabelB() { return this.snapshotEntityLabel + ' B'; }
+
+    get snapshotEntityOptionsFilteredA() {
+        const q = (this.snapshotEntitySearchA || '').toLowerCase().trim();
+        if (!q) return this.snapshotEntityOptions;
+        return this.snapshotEntityOptions.filter(o => o.label.toLowerCase().includes(q));
+    }
+
+    get snapshotEntityOptionsFilteredB() {
+        const q = (this.snapshotEntitySearchB || '').toLowerCase().trim();
+        if (!q) return this.snapshotEntityOptions;
+        return this.snapshotEntityOptions.filter(o => o.label.toLowerCase().includes(q));
+    }
+
+    get snapshotEntityADisplayLabel() {
+        if (!this.snapshotEntityA || !this.snapshotEntityOptions.length) return '';
+        const found = this.snapshotEntityOptions.find(o => o.value === this.snapshotEntityA);
+        return found ? found.label : '';
+    }
+
+    get snapshotEntityBDisplayLabel() {
+        if (!this.snapshotEntityB || !this.snapshotEntityOptions.length) return '';
+        const found = this.snapshotEntityOptions.find(o => o.value === this.snapshotEntityB);
+        return found ? found.label : '';
+    }
+
+    handleToggleDropdownA() {
+        this.snapshotDropdownOpenA = !this.snapshotDropdownOpenA;
+        this.snapshotDropdownOpenB = false;
+        this.snapshotEntitySearchA = '';
+        if (this.snapshotDropdownOpenA) {
+            Promise.resolve().then(() => {
+                const el = this.template.querySelector('.snap-cb-si-a');
+                if (el) el.focus();
+            });
+        }
+    }
+
+    handleToggleDropdownB() {
+        this.snapshotDropdownOpenB = !this.snapshotDropdownOpenB;
+        this.snapshotDropdownOpenA = false;
+        this.snapshotEntitySearchB = '';
+        if (this.snapshotDropdownOpenB) {
+            Promise.resolve().then(() => {
+                const el = this.template.querySelector('.snap-cb-si-b');
+                if (el) el.focus();
+            });
+        }
+    }
+
+    handleBlurDropdownA() {
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(() => { this.snapshotDropdownOpenA = false; this.snapshotEntitySearchA = ''; }, 150);
+    }
+
+    handleBlurDropdownB() {
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(() => { this.snapshotDropdownOpenB = false; this.snapshotEntitySearchB = ''; }, 150);
+    }
+
+    handleSearchInputA(e) { this.snapshotEntitySearchA = e.target.value; }
+    handleSearchInputB(e) { this.snapshotEntitySearchB = e.target.value; }
+    handlePreventBlur(e)  { e.preventDefault(); }
+
+    handleSelectEntityACombo(e) {
+        this.snapshotEntityA       = e.currentTarget.dataset.value;
+        this.snapshotDropdownOpenA = false;
+        this.snapshotEntitySearchA = '';
+        this._snapshotData         = null;
+    }
+
+    handleSelectEntityBCombo(e) {
+        this.snapshotEntityB       = e.currentTarget.dataset.value;
+        this.snapshotDropdownOpenB = false;
+        this.snapshotEntitySearchB = '';
+        this._snapshotData         = null;
+    }
+
+    get isSnapshotModeDates()    { return this.snapshotMode === 'dates'; }
+    get isSnapshotModeEntities() { return this.snapshotMode === 'entities'; }
+
+    get snapshotModeDatesCls()    { return 'snap-mode-btn' + (this.isSnapshotModeDates    ? ' snap-mode-btn_active' : ''); }
+    get snapshotModeEntitiesCls() { return 'snap-mode-btn' + (this.isSnapshotModeEntities ? ' snap-mode-btn_active' : ''); }
 
     get todayStr() {
         const d = new Date();
@@ -912,9 +1464,11 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
     get snapshotCompareDisabled() {
         const today = this.todayStr;
-        return !this._effectiveSnapshotRecordId
+        const entityReady = this.isSnapshotModeDates
+            ? !!this.snapshotEntityA
+            : !!this.snapshotEntityA && !!this.snapshotEntityB;
+        return !entityReady
             || !this.snapshotDateA || !this.snapshotDateB
-            || this.snapshotDateA === this.snapshotDateB
             || this.snapshotDateA > today
             || this.snapshotDateB > today
             || this.snapshotLoading;
@@ -968,13 +1522,51 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
 
         const ytA = calcYield(revTA, volTA), ytB = calcYield(revTB, volTB);
         const yaA = calcYield(revAA, volAA), yaB = calcYield(revAB, volAB);
-        const ytDiff = diff(ytA, ytB), yaDiff = diff(yaA, yaB);
+        // yield diff: treat null (no volume → no yield) as 0 so a move from nothing to a value shows as growth
+        const yieldDiff = (a, b) => (a == null && b == null) ? null : (b != null ? b : 0) - (a != null ? a : 0);
+        const ytDiff = yieldDiff(ytA, ytB), yaDiff = yieldDiff(yaA, yaB);
+
+        // entity names: use entityNameA/B from entity-vs-entity call, fall back to entityName
+        const nameA = d.entityNameA || d.entityName || '';
+        const nameB = d.entityNameB || d.entityName || '';
+
+        const fmtPickedDate = str => {
+            if (!str) return '';
+            const [y, m, day] = str.split('-');
+            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            return `${day}-${months[parseInt(m,10)-1]}-${y}`;
+        };
+
+        // MTD helpers — prorated target = fullTarget / daysInMonth × dayOfMonth
+        const daysInMonthOf = str => { if (!str) return 0; const [y, m] = str.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+        const dayOf         = str => str ? parseInt(str.split('-')[2], 10) : 0;
+        const dimA = daysInMonthOf(this.snapshotDateA), domA = dayOf(this.snapshotDateA);
+        const dimB = daysInMonthOf(this.snapshotDateB), domB = dayOf(this.snapshotDateB);
+        const prorateA = v => (v != null && dimA > 0) ? v / dimA * domA : null;
+        const prorateB = v => (v != null && dimB > 0) ? v / dimB * domB : null;
+
+        const mtdRevTgtA = prorateA(revTA), mtdRevTgtB = prorateB(revTB);
+        const mtdVolTgtA = prorateA(volTA), mtdVolTgtB = prorateB(volTB);
+        // MTD Achievement at a given date IS the achievement at that date
+        const mtdRevAchA = revAA, mtdRevAchB = revAB;
+        const mtdVolAchA = volAA, mtdVolAchB = volAB;
+
+        const mtdRevTgtDiff  = diff(mtdRevTgtA, mtdRevTgtB);
+        const mtdVolTgtDiff  = diff(mtdVolTgtA, mtdVolTgtB);
+        const mtdRevAchDiff  = diff(mtdRevAchA, mtdRevAchB);
+        const mtdVolAchDiff  = diff(mtdVolAchA, mtdVolAchB);
 
         return {
+            isDatesMode:  this.isSnapshotModeDates,
             periodLabel:  d.periodLabel,
-            entityName:   d.entityName,
-            noteA: d.recordExistedAtDateA === false ? 'No target record existed on this date.' : null,
-            noteB: d.recordExistedAtDateB === false ? 'No target record existed on this date.' : null,
+            periodLabelA: d.periodLabelA || this.snapshotDateA,
+            periodLabelB: d.periodLabelB || this.snapshotDateB,
+            selectedDateA: fmtPickedDate(this.snapshotDateA),
+            selectedDateB: fmtPickedDate(this.snapshotDateB),
+            entityNameA: nameA,
+            entityNameB: nameB,
+            noteA: d.recordExistedAtDateA === false ? 'No target record found for this period.' : null,
+            noteB: d.recordExistedAtDateB === false ? 'No target record found for this period.' : null,
             revTargetA:      fmt(revTA),   revTargetB:    fmt(revTB),
             revAchievedA:    fmt(revAA),   revAchievedB:  fmt(revAB),
             revAttainA:      attainDisplay(revTA, revAA),
@@ -996,7 +1588,15 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
             volAchievedDeltaDisplay:   fmtDiff(volADiff),      volAchievedDeltaCls:   diffCls(volADiff),
             volAttainDeltaDisplay:     fmtPctDiff(volAttDiff), volAttainDeltaCls:     diffCls(volAttDiff),
             yieldTargetDeltaDisplay:   fmtDiff(ytDiff),        yieldTargetDeltaCls:   diffCls(ytDiff),
-            yieldAttainedDeltaDisplay: fmtDiff(yaDiff),        yieldAttainedDeltaCls: diffCls(yaDiff)
+            yieldAttainedDeltaDisplay: fmtDiff(yaDiff),        yieldAttainedDeltaCls: diffCls(yaDiff),
+            mtdRevTargetA:   fmt(mtdRevTgtA),  mtdRevTargetB:   fmt(mtdRevTgtB),
+            mtdVolTargetA:   fmt(mtdVolTgtA),  mtdVolTargetB:   fmt(mtdVolTgtB),
+            mtdRevAchievedA: fmt(mtdRevAchA),  mtdRevAchievedB: fmt(mtdRevAchB),
+            mtdVolAchievedA: fmt(mtdVolAchA),  mtdVolAchievedB: fmt(mtdVolAchB),
+            mtdRevTargetDeltaDisplay:   fmtDiff(mtdRevTgtDiff),  mtdRevTargetDeltaCls:   diffCls(mtdRevTgtDiff),
+            mtdVolTargetDeltaDisplay:   fmtDiff(mtdVolTgtDiff),  mtdVolTargetDeltaCls:   diffCls(mtdVolTgtDiff),
+            mtdRevAchievedDeltaDisplay: fmtDiff(mtdRevAchDiff),  mtdRevAchievedDeltaCls: diffCls(mtdRevAchDiff),
+            mtdVolAchievedDeltaDisplay: fmtDiff(mtdVolAchDiff),  mtdVolAchievedDeltaCls: diffCls(mtdVolAchDiff)
         };
     }
 
@@ -1041,35 +1641,58 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     handleBackdropClick()      { this.closeHistoryModal(); }
     handleModalContentClick(e) { e.stopPropagation(); }
 
-    handleSnapshotRecordChange(event) {
-        this.selectedSnapshotRecordId = event.detail.value;
-        this._snapshotData = null;
-        if (!this.snapshotCompareDisabled) this.handleSnapshotCompare();
+    async handleSnapshotTypeChange(event) {
+        const type = event.currentTarget.dataset.type;
+        if (type === this.snapshotCompareType) return;
+        this.snapshotCompareType   = type;
+        this.snapshotEntityA       = null;
+        this.snapshotEntityB       = null;
+        this.snapshotEntityOptions = [];
+        this.snapshotEntitySearchA = '';
+        this.snapshotEntitySearchB = '';
+        this.snapshotDropdownOpenA = false;
+        this.snapshotDropdownOpenB = false;
+        this._snapshotData         = null;
+        try {
+            const opts = await getAllEntitiesForSnapshot({ objectType: type });
+            this.snapshotEntityOptions = (opts || []).map(o => ({ label: o.label, value: o.id }));
+        } catch (e) {
+            this.error = this._msg(e);
+        }
+    }
+
+    handleSnapshotModeChange(event) {
+        const mode = event.currentTarget.dataset.mode;
+        if (mode === this.snapshotMode) return;
+        this.snapshotMode    = mode;
+        this.snapshotEntityB = null;
+        this._snapshotData   = null;
     }
 
     handleDateAChange(event) {
         this.snapshotDateA = event.detail.value;
         this._snapshotData = null;
-        if (!this.snapshotCompareDisabled) this.handleSnapshotCompare();
     }
 
     handleDateBChange(event) {
         this.snapshotDateB = event.detail.value;
         this._snapshotData = null;
-        if (!this.snapshotCompareDisabled) this.handleSnapshotCompare();
     }
 
     async handleSnapshotCompare() {
-        const recordId = this._effectiveSnapshotRecordId;
-        if (!recordId || !this.snapshotDateA || !this.snapshotDateB) return;
+        if (!this.snapshotEntityA || !this.snapshotDateA || !this.snapshotDateB) return;
+        const entityIdB = this.isSnapshotModeDates ? this.snapshotEntityA : this.snapshotEntityB;
+        if (!entityIdB) return;
         this.snapshotLoading = true;
         this._snapshotData   = null;
         try {
-            this._snapshotData = await getTargetSnapshot({
-                recordId,
-                objectType: this.rowObjectType,
+            this._snapshotData = await getSnapshotEntityComparison({
+                entityIdA:  this.snapshotEntityA,
+                entityIdB,
+                objectType: this.snapshotCompareType,
                 dateStrA:   this.snapshotDateA,
-                dateStrB:   this.snapshotDateB
+                dateStrB:   this.snapshotDateB,
+                periodType: this.selectedPeriodType || 'Monthly'
             });
         } catch (e) {
             this.error = this._msg(e);
@@ -1079,12 +1702,20 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     }
 
     _resetSnapshot() {
-        this.selectedSnapshotRecordId = null;
-        const { dateA, dateB } = this._defaultSnapshotDates();
-        this.snapshotDateA   = dateA;
-        this.snapshotDateB   = dateB;
-        this._snapshotData   = null;
-        this.snapshotLoading = false;
+        this.snapshotCompareType   = 'ZONE';
+        this.snapshotMode          = 'dates';
+        this.snapshotEntityA       = null;
+        this.snapshotEntityB       = null;
+        this.snapshotEntityOptions = [];
+        this.snapshotEntitySearchA = '';
+        this.snapshotEntitySearchB = '';
+        this.snapshotDropdownOpenA = false;
+        this.snapshotDropdownOpenB = false;
+        const { dateA, dateB }     = this._defaultSnapshotDates();
+        this.snapshotDateA         = dateA;
+        this.snapshotDateB         = dateB;
+        this._snapshotData         = null;
+        this.snapshotLoading       = false;
     }
 
     _defaultSnapshotDates() {
@@ -1097,7 +1728,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
         const today     = new Date();
         const lastMonth = new Date(today);
         lastMonth.setMonth(lastMonth.getMonth() - 1);
-        return { dateA: fmtD(today), dateB: fmtD(lastMonth) };
+        return { dateA: fmtD(lastMonth), dateB: fmtD(today) };
     }
 
     _fmtDate(dt) {
@@ -1188,7 +1819,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
     }
 
     _downloadAllAccounts() {
-        const headers = ['Team Member', 'Account', 'Period',
+        const headers = ['Team Member', 'Zone', 'Account', 'Period',
             'Revenue Target (in Lakhs)', 'Revenue Achieved (in Lakhs)', 'Revenue Attainment %',
             'Volume Target (in Tons)', 'Volume Achieved (in Tons)', 'Volume Attainment %',
             'Yield Target', 'Yield Attained', 'Yield Attainment %',
@@ -1201,6 +1832,7 @@ export default class TargetAnalyticsDashboard extends NavigationMixin(LightningE
                 : 0;
             return [
                 r.memberName || '',
+                r.zoneName   || '',
                 r.label || '',
                 r.periodLabel || '',
                 this._fmt(r.revenueTarget),

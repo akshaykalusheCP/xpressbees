@@ -258,6 +258,88 @@ background:#f3f3f3;
 
         </div>
 
+        <!-- OVERRIDE CONFIRMATION MODAL -->
+        <template if:true={showOverrideConfirm}>
+
+            <div style="
+                position:fixed;
+                top:0;left:0;right:0;bottom:0;
+                background:rgba(0,0,0,0.45);
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                z-index:9999;
+            ">
+
+                <div style="
+                    background:#fff;
+                    border-radius:12px;
+                    padding:2rem;
+                    max-width:420px;
+                    width:90%;
+                    box-shadow:0 8px 32px rgba(0,0,0,0.18);
+                    text-align:center;
+                ">
+
+                    <div style="
+                        width:52px;
+                        height:52px;
+                        border-radius:50%;
+                        background:#fff3cd;
+                        display:flex;
+                        align-items:center;
+                        justify-content:center;
+                        margin:0 auto 1.25rem;
+                        font-size:1.6rem;
+                    ">
+                        ⚠️
+                    </div>
+
+                    <h3 style="
+                        font-size:1.2rem;
+                        font-weight:700;
+                        color:#111827;
+                        margin-bottom:0.75rem;
+                    ">
+                        Targets Already Exist
+                    </h3>
+
+                    <p style="
+                        color:#4b5563;
+                        margin-bottom:1.75rem;
+                        line-height:1.5;
+                    ">
+                        <strong>{existingTargetCount}</strong> account target(s) already exist for
+                        <strong>{selectedPeriodLabel}</strong>.
+                        Do you want to override them?
+                    </p>
+
+                    <div style="
+                        display:flex;
+                        justify-content:center;
+                        gap:1rem;
+                    ">
+
+                        <lightning-button
+                            label="Cancel"
+                            variant="neutral"
+                            onclick={handleCancelOverride}>
+                        </lightning-button>
+
+                        <lightning-button
+                            label="Yes, Override"
+                            variant="destructive"
+                            onclick={handleConfirmOverride}>
+                        </lightning-button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </template>
+
     </div>
 
 </template>

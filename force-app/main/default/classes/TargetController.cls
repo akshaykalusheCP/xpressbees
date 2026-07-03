@@ -43,6 +43,14 @@ public with sharing class TargetController {
     // per-org, so the LWC asks Apex which object this Id belongs to.
     @AuraEnabled(cacheable=true)
     public static String getUserTitle() {
+        // System admins bypass all restrictions
+        if (UserInfo.getUserType() == 'Standard') {
+            User u = [SELECT Profile.Name FROM User WHERE Id = :UserInfo.getUserId() LIMIT 1];
+            if (u.Profile.Name == 'System Administrator') {
+                return 'Admin';
+            }
+        }
+
         List<Team_Member__c> members = [
             SELECT Title__r.Name
             FROM Team_Member__c
@@ -50,9 +58,20 @@ public with sharing class TargetController {
             LIMIT 1
         ];
         if (!members.isEmpty() && members[0].Title__r != null) {
-            return members[0].Title__r.Name;
+            String title = members[0].Title__r.Name;
+            // CEO title can bypass restrictions
+            if (title == 'CEO') {
+                return 'CEO';
+            }
+            return title;
         }
         return null;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static Boolean isSysAdminOrCeo() {
+        String title = getUserTitle();
+        return title == 'Admin' || title == 'CEO';
     }
 
     @AuraEnabled(cacheable=true)
@@ -280,6 +299,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     @AuraEnabled
     public static void distributeToMembers(String payloadJson) {
         try {
+            validateDistributionAccess();
+
             TargetPayload p = (TargetPayload) JSON.deserialize(payloadJson, TargetPayload.class);
 
             if (p.recordId == null)
@@ -339,6 +360,8 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     @AuraEnabled
     public static void distributeToTerritories(String payloadJson) {
         try {
+            validateDistributionAccess();
+
             TargetPayload p = (TargetPayload) JSON.deserialize(payloadJson, TargetPayload.class);
 
             if (p.recordId == null)
@@ -1562,6 +1585,15 @@ public static TerritoryTsmContext getTerritoryTsmContext(Id territoryId) {
     }
 
     // ─── Validation ───────────────────────────────────────────────────────────
+
+    private static void validateDistributionAccess() {
+        String userTitle = getUserTitle();
+        if (userTitle == null || (!userTitle.equals('Admin') && !userTitle.equals('CEO'))) {
+            if (!isSysAdminOrCeo()) {
+                throw new AuraHandledException('You do not have permission to distribute targets.');
+            }
+        }
+    }
 
     private static void validatePayload(TargetPayload p) {
         if (String.isBlank(p.level))

@@ -17,6 +17,8 @@ public class AccountTargetSeedBatch implements Database.Batchable<SObject> {
             SELECT Id, Name,
                    Team_Member__c, Team_Member__r.Name,
                    Team_Member__r.User__c, Team_Member__r.User__r.IsActive,
+                   Team_Member__r.Territory__c,
+                   Team_Member__r.Territory__r.Zone_custom__c,
                    Period__c, Period_Label__c,
                    Revenue_Target__c, Volumne_Target__c
             FROM Member_Target__c
@@ -116,6 +118,10 @@ public class AccountTargetSeedBatch implements Database.Batchable<SObject> {
 
                 rec.Revenue_Target__c = isLast ? lastRevenue : perRevenue;
                 rec.Volume_Target__c  = isLast ? lastVolume  : perVolume;
+                rec.Territory__c      = mt.Team_Member__r.Territory__c;
+                rec.Zone_C__c         = mt.Team_Member__r.Territory__r != null
+                                      ? mt.Team_Member__r.Territory__r.Zone_custom__c
+                                      : null;
 
                 toUpsertMap.put(upsertKey, rec);
             }
